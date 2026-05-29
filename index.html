@@ -1,0 +1,2786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>钓词奇遇 · Word Fish It</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Caveat:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f6efdd;
+    --paper-deep: #ece0c4;
+    --ink: #2b3040;
+    --ink-soft: #4a5266;
+    --water-top: #7cc4d6;
+    --water-mid: #4791a8;
+    --water-deep: #2a6477;
+    --water-deeper: #163d4e;
+    --sun: #f5b53d;
+    --coral: #e8765a;
+    --moss: #6b8e4e;
+    --berry: #b54a6e;
+    --sand: #d4a574;
+  }
+
+  * {
+    margin: 0; padding: 0; box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+  }
+
+  html, body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    font-family: 'Fraunces', 'ZCOOL KuaiLe', serif;
+    background: var(--paper);
+    color: var(--ink);
+    height: 100dvh; width: 100vw;
+  }
+
+  /* paper grain */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 1001;
+    opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.15 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  #game { position: relative; width: 100vw; height: 100dvh; overflow: hidden; }
+
+  /* ===== TOP BAR ===== */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 50px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 10px; z-index: 50;
+  }
+  .topbar .title {
+    font-family: 'Caveat', cursive; font-size: 22px; color: var(--ink);
+    transform: rotate(-2deg); padding: 2px 10px;
+    background: var(--paper); border:2px solid var(--ink); border-radius:14px;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  .topbar .title .cn { display: none; } /* icon-first: hide Chinese subtitle */
+  .dex-btn {
+    background: var(--paper); border: 2px solid var(--ink); border-radius: 50%;
+    width: 38px; height: 38px; font-size: 18px; cursor: pointer;
+    box-shadow: 2px 2px 0 var(--ink); display: flex; align-items: center; justify-content: center;
+    padding: 0; color: var(--ink); position: relative;
+  }
+  .dex-btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--ink); }
+  .dex-btn #dex-count {
+    position: absolute; top: -6px; right: -6px;
+    background: var(--coral); color: #fff; font-size: 10px;
+    border-radius: 10px; padding: 1px 5px; border: 1.5px solid var(--ink);
+    font-family: 'Baloo 2', sans-serif; font-weight: 800;
+  }
+
+  /* ===== POND ===== */
+  .pond {
+    position: absolute; top: 50px; left: 10px; right: 10px; bottom: 300px;
+    background: linear-gradient(180deg, var(--water-top) 0%, var(--water-mid) 45%, var(--water-deep) 78%, var(--water-deeper) 100%);
+    border-radius: 22px; overflow: hidden;
+    box-shadow: inset 0 6px 16px rgba(0,0,0,0.22), inset 0 -24px 50px rgba(0,0,0,0.18), 3px 3px 0 var(--ink);
+    border: 3px solid var(--ink);
+  }
+  /* caustic light shimmer */
+  .pond::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      repeating-linear-gradient(105deg, transparent 0, transparent 42px, rgba(255,255,255,0.06) 42px, rgba(255,255,255,0.06) 44px),
+      repeating-linear-gradient(75deg, transparent 0, transparent 60px, rgba(255,255,255,0.04) 60px, rgba(255,255,255,0.04) 62px);
+    animation: drift 18s linear infinite;
+  }
+  @keyframes drift { from { background-position: 0 0; } to { background-position: 120px 60px; } }
+  /* surface light glow */
+  .pond .surface-glow {
+    position: absolute; top: 0; left: 0; right: 0; height: 80px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.18), transparent);
+    pointer-events: none;
+  }
+
+  .plant {
+    position: absolute; bottom: -10px; width: 28px; height: 60px;
+    background: var(--moss); border-radius: 50% 50% 20% 20% / 80% 80% 20% 20%;
+    opacity: 0.5; transform-origin: bottom; animation: sway 4s ease-in-out infinite;
+  }
+  .plant:nth-child(1) { left: 6%; animation-delay: 0s; }
+  .plant:nth-child(2) { left: 24%; height: 84px; animation-delay: -1s; }
+  .plant:nth-child(3) { left: 46%; height: 44px; animation-delay: -2.4s; }
+  .plant:nth-child(4) { left: 68%; height: 70px; animation-delay: -2s; }
+  .plant:nth-child(5) { left: 90%; height: 56px; animation-delay: -1.5s; }
+  @keyframes sway { 0%,100%{transform:rotate(-4deg);} 50%{transform:rotate(4deg);} }
+
+  .bubble {
+    position: absolute; width: 7px; height: 7px;
+    background: rgba(255,255,255,0.35); border-radius: 50%;
+    animation: bubble-up 6s linear infinite;
+  }
+  @keyframes bubble-up { 0%{transform:translateY(0);opacity:0;} 20%{opacity:1;} 100%{transform:translateY(-420px);opacity:0;} }
+
+  /* ===== FISH (SVG based) ===== */
+  .fish { position: absolute; cursor: pointer; z-index: 10; width: 110px; transition: filter 0.2s; will-change: transform; }
+  .fish svg { width: 100%; height: auto; overflow: visible; display: block; }
+  .fish .label {
+    position: absolute; bottom: -14px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Fraunces', 'ZCOOL KuaiLe', serif; font-weight: 900; font-size: 26px;
+    letter-spacing: 0.5px;
+    color: #fff; pointer-events: none; white-space: nowrap;
+    -webkit-text-stroke: 4px var(--ink);
+    paint-order: stroke fill;
+    text-shadow: 0 3px 0 rgba(43,48,64,0.35);
+  }
+  .fish.flipped { transform: scaleX(-1); }
+  .fish.flipped .label { transform: translateX(-50%) scaleX(-1); }
+  .fish.hooked { animation: wiggle 0.25s ease-in-out infinite; }
+  @keyframes wiggle { 0%,100%{transform:rotate(-9deg) scale(1.12);} 50%{transform:rotate(9deg) scale(1.12);} }
+  .fish[data-rarity="4"] svg { filter: drop-shadow(0 0 8px rgba(176,108,232,0.7)); }
+  .fish[data-rarity="5"] svg { filter: drop-shadow(0 0 12px rgba(245,197,66,0.9)); }
+  .fish[data-rarity="6"] svg { filter: drop-shadow(0 0 13px rgba(239,68,68,0.9)); }
+  .fish[data-rarity="7"] svg { filter: drop-shadow(0 0 14px rgba(58,214,214,0.95)); }
+
+  .fin-anim { transform-origin: center; animation: finflap 0.8s ease-in-out infinite; }
+  @keyframes finflap { 0%,100%{transform:rotate(0);} 50%{transform:rotate(-12deg);} }
+  .tail-anim { transform-origin: left center; animation: tailwave 0.6s ease-in-out infinite; }
+  @keyframes tailwave { 0%,100%{transform:scaleX(1) rotate(0);} 50%{transform:scaleX(0.85) rotate(6deg);} }
+
+  /* ===== LINE & HOOK ===== */
+  /* fishing rod sits top-right of pond */
+  .rod {
+    position: absolute; top: -6px; right: 4px; width: 92px; height: 92px;
+    z-index: 22; pointer-events: none; overflow: visible;
+    transform-origin: 80% 80%; transition: transform 0.25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .rod.cast { transform: rotate(-18deg); }
+  /* the line+hook now drawn as an SVG overlay for precise aiming */
+  .line {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 20; pointer-events: none; display: none;
+  }
+  .line.active { display: block; }
+  .hook, .lure { display: none; } /* legacy, replaced by svg */
+
+  .rod-badge {
+    position: absolute; bottom: 8px; left: 8px; z-index: 24;
+    background: var(--paper); border: 2px solid var(--ink); border-radius: 14px;
+    padding: 4px 11px; font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 13px;
+    color: var(--ink); box-shadow: 2px 2px 0 var(--ink); cursor: pointer;
+  }
+  .rod-badge:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--ink); }
+  .rod-badge.upgradable { animation: badgeglow 1.2s ease-in-out infinite; }
+  @keyframes badgeglow { 0%,100%{box-shadow:2px 2px 0 var(--ink);} 50%{box-shadow:2px 2px 0 var(--ink), 0 0 12px var(--sun);} }
+
+  .aim-hint {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 16; background: rgba(43,48,64,0.85); color: var(--paper);
+    padding: 5px 14px; border-radius: 16px;
+    font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 13px; white-space: nowrap;
+    animation: hintpulse 2s ease-in-out infinite;
+  }
+  @keyframes hintpulse { 0%,100%{opacity:0.75;} 50%{opacity:1;} }
+  .aim-hint.hidden { display: none; }
+
+  .fish.targetable { cursor: pointer; }
+  .fish.targetable:active svg { transform: scale(0.9); }
+  .miss-mark {
+    position: absolute; z-index: 50; pointer-events: none;
+    font-family:'ZCOOL KuaiLe',sans-serif; font-size: 22px; color:#fff;
+    -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
+    animation: misspop 0.8s ease-out forwards;
+  }
+  @keyframes misspop { 0%{transform:scale(0.4) translateY(0);opacity:1;} 100%{transform:scale(1.2) translateY(-24px);opacity:0;} }
+
+  /* ===== BOTTOM ===== */
+  .bottom {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    max-height: 62vh;
+    background: var(--paper); border-top: 3px solid var(--ink);
+    padding: 14px 16px 18px; z-index: 30;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+    display: flex; flex-direction: column;
+  }
+  .cast-btn {
+    width: 100%; padding: 15px; background: var(--coral); color: var(--paper);
+    border: 3px solid var(--ink); border-radius: 16px;
+    font-family: 'Caveat', cursive; font-size: 25px; font-weight: 700; letter-spacing: 1px;
+    cursor: pointer; box-shadow: 3px 3px 0 var(--ink); transition: all 0.1s; margin-bottom: 12px;
+  }
+  .cast-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+  .cast-btn:disabled { background: #aaa; cursor: not-allowed; box-shadow: 3px 3px 0 var(--ink); }
+  .cast-btn .cn { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 17px; display: block; margin-top: 2px; opacity: 0.9; }
+  .cast-btn.reeling { background: var(--sun); animation: shake 0.2s infinite; }
+  @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-2px);} 75%{transform:translateX(2px);} }
+
+  /* ===== REEL PROGRESS BAR ===== */
+  .reel-zone {
+    margin-bottom: 12px; overflow: hidden;
+    background: var(--paper-deep); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 10px 12px 8px; position: relative;
+    transition: opacity 0.3s ease, filter 0.3s ease;
+    opacity: 0.55; filter: grayscale(0.4);
+  }
+  .reel-zone.active { opacity: 1; filter: none; }
+  .reel-track {
+    height: 22px; background: rgba(43,48,64,0.12); border: 2.5px solid var(--ink);
+    border-radius: 14px; overflow: hidden; position: relative;
+  }
+  .reel-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--moss), #8fc46a);
+    border-radius: 12px 0 0 12px;
+    transition: width 0.18s cubic-bezier(0.4,1.4,0.6,1);
+    position: relative;
+  }
+  .reel-fill.draining { transition: width 0.5s ease; }
+  .reel-fill::after {
+    content: ''; position: absolute; inset: 0;
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.25) 0 8px, transparent 8px 16px);
+    animation: stripe 0.5s linear infinite;
+  }
+  @keyframes stripe { from{background-position:0 0;} to{background-position:32px 0;} }
+  .reel-fish-icon {
+    position: absolute; top: 6px; font-size: 26px;
+    left: 0; transition: left 0.18s ease-out; z-index: 2;
+    filter: drop-shadow(1px 1px 0 rgba(0,0,0,0.2));
+  }
+  .reel-hint {
+    font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 12px;
+    color: var(--berry); text-align: center; margin-top: 5px;
+  }
+
+  .bucket-label {
+    font-family: 'Caveat', cursive; font-size: 18px; color: var(--ink);
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .bucket-label .hint { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 12px; color: var(--berry); opacity: 0.7; }
+  .bucket {
+    display: flex; gap: 8px; flex-wrap: wrap; min-height: 74px;
+    padding: 10px; background: var(--paper-deep);
+    border: 2px dashed var(--ink); border-radius: 14px; align-content: flex-start;
+    flex: 1 1 auto; max-height: 24vh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .block {
+    background: var(--sun); border: 3px solid var(--ink);
+    padding: 9px 16px; border-radius: 16px;
+    font-family: 'Baloo 2', 'ZCOOL KuaiLe', sans-serif; font-weight: 800; font-size: 24px;
+    color: #fff; -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill;
+    letter-spacing: 0.5px;
+    cursor: pointer; box-shadow: 2px 3px 0 rgba(0,0,0,0.22);
+    transition: transform 0.15s; position: relative;
+  }
+  .block:active { transform: scale(1.1); }
+  /* COLOR = RARITY (Fish It scheme) */
+  .block[data-rarity="1"]{ background:#f4f1ea; color:#2b3040; -webkit-text-stroke:0; }
+  .block[data-rarity="2"]{ background:#5fc36a; }
+  .block[data-rarity="3"]{ background:#4a9eea; }
+  .block[data-rarity="4"]{ background:#b06ce8; }
+  .block[data-rarity="5"]{ background:#f5c542; }
+  .block[data-rarity="6"]{ background:#ef4444; }
+  .block[data-rarity="7"]{ background:#3ad6d6; }
+  /* SHAPE = TYPE: prefix points right (it attaches before root), suffix points left, root is rounded */
+  .block[data-type="prefix"]{ border-radius: 16px 6px 6px 16px; }
+  .block[data-type="prefix"]::before{
+    content:''; position:absolute; right:-11px; top:50%; transform:translateY(-50%);
+    border-top:9px solid transparent; border-bottom:9px solid transparent; border-left:10px solid var(--ink);
+  }
+  .block[data-type="suffix"]{ border-radius: 6px 16px 16px 6px; }
+  .block[data-type="suffix"]::before{
+    content:''; position:absolute; left:-11px; top:50%; transform:translateY(-50%);
+    border-top:9px solid transparent; border-bottom:9px solid transparent; border-right:10px solid var(--ink);
+  }
+  .block.selected { transform: scale(1.15) translateY(-4px); box-shadow: 3px 5px 0 rgba(0,0,0,0.3); z-index: 2; }
+  .block.selected::after {
+    content: ''; position: absolute; inset: -4px; border: 3px solid var(--ink);
+    border-radius: 18px; pointer-events: none; animation: pulse 1s ease-in-out infinite;
+  }
+  .block .order-badge {
+    position: absolute; top: -8px; right: -8px;
+    width: 22px; height: 22px; background: #fff; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 50%;
+    font-size: 13px; font-family: 'Baloo 2', sans-serif; font-weight: 800;
+    -webkit-text-stroke: 0; z-index:3;
+    display: flex; align-items: center; justify-content: center;
+  }
+  @keyframes pulse { 0%,100%{opacity:0.5;} 50%{opacity:1;} }
+
+  .cook-btn {
+    margin-top: 10px; width: 100%; flex: 0 0 auto;
+    padding: 13px 18px; background: var(--moss); color: var(--paper);
+    border: 3px solid var(--ink); border-radius: 14px;
+    font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 20px; font-weight: 700;
+    box-shadow: 3px 3px 0 var(--ink); cursor: pointer; display: none;
+  }
+  .cook-btn.show { display: block; animation: bounce-in 0.4s; }
+  .cook-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+  @keyframes bounce-in { 0%{transform:scale(0.6);opacity:0;} 60%{transform:scale(1.05);} 100%{transform:scale(1);opacity:1;} }
+
+  /* ===== POPUPS ===== */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(43,48,64,0.62); z-index: 200;
+    display: none; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px);
+  }
+  .overlay.show { display: flex; animation: fadein 0.3s; }
+  @keyframes fadein { from{opacity:0;} to{opacity:1;} }
+  .popup {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 24px;
+    padding: 26px 24px; max-width: 360px; width: 100%; text-align: center;
+    box-shadow: 5px 5px 0 var(--coral);
+    animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1); position: relative;
+  }
+  @keyframes pop { 0%{transform:scale(0.5) rotate(-10deg);opacity:0;} 100%{transform:scale(1) rotate(0);opacity:1;} }
+  .goofy-popup { box-shadow: 5px 5px 0 #7a6cff; border-color:#7a6cff; animation: pop 0.3s, wobble 0.6s 0.1s; }
+  @keyframes wobble { 0%,100%{transform:rotate(0);} 20%{transform:rotate(-4deg);} 40%{transform:rotate(4deg);} 60%{transform:rotate(-3deg);} 80%{transform:rotate(2deg);} }
+  .goofy-face {
+    font-size: 92px; line-height: 1; margin: 4px auto 6px; display:inline-block;
+    animation: goofy 0.7s cubic-bezier(0.34,1.56,0.64,1), goofyfloat 1.6s 0.7s ease-in-out infinite;
+  }
+  .goofy-wrap { position: relative; display:inline-block; margin: 4px auto 2px; }
+  .x-badge {
+    position:absolute; right:-6px; top:-2px;
+    width:46px; height:46px; background:#e23b3b; color:#fff;
+    border:4px solid var(--ink); border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:30px; font-weight:900; line-height:1;
+    box-shadow:2px 2px 0 var(--ink);
+    animation: xbadgepop 0.45s 0.2s both cubic-bezier(0.34,1.8,0.64,1);
+  }
+  @keyframes xbadgepop { 0%{transform:scale(0) rotate(-120deg);} 100%{transform:scale(1) rotate(0);} }
+  .wrong-label {
+    font-family:'ZCOOL KuaiLe',sans-serif; font-size:18px; color:#fff;
+    background:#e23b3b; border:2.5px solid var(--ink); border-radius:14px;
+    padding:3px 14px; display:inline-block; margin-bottom:6px;
+    box-shadow:2px 2px 0 var(--ink);
+  }
+  @keyframes goofy { 0%{transform:scale(0) rotate(-30deg);} 60%{transform:scale(1.3) rotate(10deg);} 100%{transform:scale(1) rotate(0);} }
+  @keyframes goofyfloat { 0%,100%{transform:translateY(0) rotate(-6deg);} 50%{transform:translateY(-7px) rotate(6deg);} }
+  .popup-emoji { font-size: 76px; margin-bottom: 6px; display: inline-block; animation: float 2s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0) rotate(-5deg);} 50%{transform:translateY(-8px) rotate(5deg);} }
+  .popup-word { font-family: 'Fraunces', serif; font-size: 34px; font-weight: 900; color: var(--ink); margin: 4px 0; letter-spacing: -0.5px; }
+  .popup-cn { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 21px; color: var(--coral); margin-bottom: 14px; }
+  .popup-msg { font-family: 'Caveat', cursive; font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+  .popup-cn-small { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 13px; color: var(--ink); opacity: 0.7; margin-bottom: 18px; }
+  .popup-btn {
+    padding: 12px 28px; background: var(--ink); color: var(--paper); border: none; border-radius: 20px;
+    font-family: 'Caveat', cursive; font-size: 22px; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 var(--coral);
+  }
+  .popup-btn:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--coral); }
+  .popup-btn.secondary { background: transparent; color: var(--ink); box-shadow: none; border: 2px solid var(--ink); margin-right: 8px; }
+  .popup-btn.locked {
+    pointer-events: none; opacity: 0.45; position: relative; overflow: hidden;
+  }
+  .popup-btn.locked::after {
+    content: ''; position: absolute; left: 0; bottom: 0; height: 4px;
+    background: var(--coral); width: 0%;
+    animation: unlock-bar 0.75s linear forwards;
+  }
+  @keyframes unlock-bar { from{width:0%;} to{width:100%;} }
+  .rod-stats {
+    background: var(--paper-deep); border:2px solid var(--ink); border-radius:12px;
+    padding:10px; margin:10px 0; font-family:'ZCOOL KuaiLe',sans-serif; font-size:15px;
+    display:flex; flex-direction:column; gap:6px; color: var(--ink);
+  }
+  .rod-next {
+    font-family:'ZCOOL KuaiLe',sans-serif; font-size:15px; color:var(--berry);
+    margin: 8px 0 14px; line-height:1.5;
+  }
+
+  .caught-stage { margin: 10px 0 6px; display:flex; justify-content:center; }
+  .caught-stage .fish { position: static; width: 130px; }
+  .caught-stage .fish .label { font-size: 24px; }
+  .caught-cn {
+    font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 20px; color: var(--ink);
+    margin: 16px 0 2px;
+  }
+  .caught-cn b { font-family:'Fraunces',serif; font-weight:900; color:var(--coral); }
+
+  .rarity-tag {
+    display: inline-block; padding: 3px 12px; border-radius: 10px;
+    font-family: 'Caveat', cursive; font-size: 16px; background: var(--ink); color: var(--paper); margin-top: 4px;
+  }
+  .rarity-tag[data-r="1"] { background:#8a8576; }
+  .rarity-tag[data-r="2"] { background:#3a9c46; }
+  .rarity-tag[data-r="3"] { background:#2d72c4; }
+  .rarity-tag[data-r="4"] { background:#8a3fd0; }
+  .rarity-tag[data-r="5"] { background: linear-gradient(135deg,#f5c542,#e0a01f); color:#2b3040; }
+  .rarity-tag[data-r="6"] { background: linear-gradient(135deg,#ef4444,#b91c1c); }
+  .rarity-tag[data-r="7"] { background: linear-gradient(135deg,#3ad6d6,#1fa8a8); }
+
+  /* ===== DEX ===== */
+  .dex-tabs { display:flex; gap:6px; justify-content:center; margin: 10px 0 4px; flex-wrap: wrap; }
+  .dex-tab {
+    font-family:'ZCOOL KuaiLe',sans-serif; font-size:13px; padding:5px 11px;
+    border:2px solid var(--ink); border-radius:14px; background:transparent; cursor:pointer; color:var(--ink);
+  }
+  .dex-tab.active { background: var(--ink); color: var(--paper); }
+  .dex-grid {
+    display: grid; grid-template-columns: repeat(2,1fr); gap: 9px;
+    max-height: 46vh; overflow-y: auto; margin: 12px 0; padding: 4px;
+  }
+  .dex-card {
+    background: var(--paper-deep); border: 2px solid var(--ink); border-radius: 12px;
+    padding: 9px; text-align: center; box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
+  }
+  .dex-card.locked { opacity: 0.3; background: transparent; }
+  .dex-card .emoji { font-size: 30px; }
+  .dex-card .word { font-family: 'Fraunces', serif; font-weight: 700; font-size: 15px; margin-top: 3px; }
+  .dex-card .cn { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 11px; color: var(--coral); }
+  .dex-counter { font-family: 'Caveat', cursive; font-size: 18px; color: var(--ink); }
+  .dex-statbar { display:flex; gap:10px; justify-content:center; margin:8px 0 4px; }
+  .dex-stat {
+    font-family:'ZCOOL KuaiLe',sans-serif; font-size:13px; color:var(--ink);
+    background:var(--paper-deep); border:2px solid var(--ink); border-radius:12px; padding:4px 12px;
+  }
+  .dex-stat b { color:var(--coral); font-size:15px; }
+  .dex-progressbar {
+    height:12px; background:rgba(43,48,64,0.12); border:2px solid var(--ink);
+    border-radius:8px; overflow:hidden; margin:8px 4px 2px;
+  }
+  .dex-progressfill {
+    height:100%; width:0%;
+    background:linear-gradient(90deg,#5fc36a,#f5c542,#ef4444);
+    border-radius:6px; transition:width 0.4s ease;
+  }
+
+  .splash { position: absolute; width: 60px; height: 60px; pointer-events: none; z-index: 50; }
+  .splash::before, .splash::after { content: '💧'; position: absolute; font-size: 22px; }
+  .splash::before { left: 0; top: 0; animation: splash-l 0.6s ease-out forwards; }
+  .splash::after { right: 0; top: 0; animation: splash-r 0.6s ease-out forwards; }
+  @keyframes splash-l { 0%{transform:translate(0,0) scale(0);opacity:1;} 100%{transform:translate(-28px,-38px) scale(1.4) rotate(-60deg);opacity:0;} }
+  @keyframes splash-r { 0%{transform:translate(0,0) scale(0);opacity:1;} 100%{transform:translate(28px,-38px) scale(1.4) rotate(60deg);opacity:0;} }
+
+  .island-nav {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 15; display: flex; align-items: center; gap: 6px;
+  }
+  .island-arrow {
+    background: var(--paper); border: 2px solid var(--ink); border-radius: 50%;
+    width: 32px; height: 32px; font-size: 14px; cursor: pointer;
+    color: var(--ink); box-shadow: 2px 2px 0 var(--ink); font-weight: 700;
+    display:flex; align-items:center; justify-content:center; padding:0;
+  }
+  .island-arrow:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--ink); }
+  .pond-label {
+    background: var(--paper); border: 2px solid var(--ink); padding: 4px 10px; border-radius: 14px;
+    font-family: 'Baloo 2', 'ZCOOL KuaiLe', sans-serif; font-weight:800; font-size: 16px; color: var(--ink);
+    box-shadow: 2px 2px 0 var(--ink); min-width: 70px; text-align: center;
+    transform: rotate(-1deg); white-space: nowrap;
+    display:inline-flex; align-items:center; gap:6px;
+  }
+  .pond-label .isle-emoji { font-size: 22px; line-height: 1; }
+  .pond-label .depth-emoji { font-size: 18px; opacity: 0.85; line-height: 1; }
+  .pond-label .isle-name { font-size: 13px; opacity: 0.85; }
+  .island-dots {
+    position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+    z-index: 15; display: flex; gap: 4px; padding: 3px 8px;
+    background: rgba(43,48,64,0.55); border-radius: 12px;
+  }
+  .iddot {
+    font-size: 13px; opacity: 0.5; transition: all 0.2s; filter: grayscale(0.7);
+    cursor: pointer;
+  }
+  .iddot.on { opacity: 1; filter: none; transform: scale(1.35); }
+  /* depth layer indicator on the left side of the pond */
+  .depth-nav {
+    position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
+    z-index: 15; display: flex; flex-direction: column; gap: 5px;
+    background: rgba(43,48,64,0.5); border-radius: 14px; padding: 6px 4px;
+  }
+  .depth-btn {
+    width: 30px; height: 30px; border:2px solid #fff; background: rgba(255,255,255,0.15);
+    border-radius: 50%; font-size: 16px; cursor: pointer; padding: 0;
+    display:flex; align-items:center; justify-content:center;
+    transition: all 0.2s; opacity: 0.6;
+  }
+  .depth-btn.on { background: #fff; opacity: 1; transform: scale(1.15); box-shadow: 0 0 0 2px var(--ink); }
+  .depth-btn.locked { opacity: 0.3; cursor: not-allowed; }
+  /* slide animation for island change */
+  .pond.slide-l { animation: slideL 0.4s; }
+  .pond.slide-r { animation: slideR 0.4s; }
+  @keyframes slideL { 0%{transform:translateX(40px);opacity:0.4;} 100%{transform:translateX(0);opacity:1;} }
+  @keyframes slideR { 0%{transform:translateX(-40px);opacity:0.4;} 100%{transform:translateX(0);opacity:1;} }
+  .pond.slide-u { animation: slideU 0.4s; }
+  .pond.slide-d { animation: slideD 0.4s; }
+  @keyframes slideU { 0%{transform:translateY(30px);opacity:0.4;} 100%{transform:translateY(0);opacity:1;} }
+  @keyframes slideD { 0%{transform:translateY(-30px);opacity:0.4;} 100%{transform:translateY(0);opacity:1;} }
+
+  /* sparkle for legendary catch */
+  .sparkle { position: absolute; font-size: 20px; pointer-events: none; animation: sparkle 1s ease-out forwards; }
+  @keyframes sparkle { 0%{transform:scale(0) rotate(0);opacity:1;} 100%{transform:scale(1.5) rotate(180deg);opacity:0;} }
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="topbar">
+    <div class="title">Word Fish It<span class="cn">钓词奇遇</span></div>
+    <div style="display:flex; gap:6px;">
+      <button class="dex-btn" id="musicBtn" onclick="toggleMusic()" style="box-shadow:2px 2px 0 var(--berry);">🎵</button>
+      <button class="dex-btn" id="soundBtn" onclick="speakTest()" style="box-shadow:2px 2px 0 var(--moss);">🔊</button>
+      <button class="dex-btn" onclick="openDex()">📖 <span id="dex-count" style="font-size:14px;">0</span></button>
+    </div>
+  </div>
+
+  <div class="pond" id="pond">
+    <div class="surface-glow"></div>
+    <div class="island-nav">
+      <button class="island-arrow" onclick="prevIsland()">◀</button>
+      <div class="pond-label" id="pondLabel"><span class="isle-emoji">☀️</span><span class="depth-emoji">🌤️</span></div>
+      <button class="island-arrow" onclick="nextIsland()">▶</button>
+    </div>
+    <div class="island-dots" id="islandDots"></div>
+    <div class="depth-nav" id="depthNav"></div>
+    <div class="plant"></div><div class="plant"></div><div class="plant"></div><div class="plant"></div><div class="plant"></div>
+    <svg class="rod" id="rod" viewBox="0 0 120 120"></svg>
+    <svg class="line" id="line"><path id="linePath" d="" stroke="#2b3040" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle id="hookDot" cx="0" cy="0" r="5" fill="#e8765a" stroke="#2b3040" stroke-width="2"/></svg>
+    <div class="rod-badge" id="rodBadge" onclick="openRod()">🎣 <span id="rodName">木竿</span> Lv.<span id="rodLv">1</span></div>
+    <div class="aim-hint" id="aimHint">👇 点下面的按钮甩竿钓鱼！</div>
+  </div>
+
+  <div class="bottom">
+    <div class="reel-zone" id="reelZone">
+      <div class="reel-fish-icon" id="reelFishIcon">🐟</div>
+      <div class="reel-track">
+        <div class="reel-fill" id="reelFill"></div>
+      </div>
+      <div class="reel-hint">使劲点下面的按钮，把它拉上来！</div>
+    </div>
+    <button class="cast-btn" id="castBtn" onclick="castLine()">🎣 甩竿钓鱼<span class="cn">Cast your line!</span></button>
+    <div class="bucket-label">
+      <span>🪣 词料桶 Bucket</span>
+      <span class="hint">按顺序点 2~3 个 → 烹饪</span>
+    </div>
+    <div class="bucket" id="bucket"></div>
+    <button class="cook-btn" id="cookBtn" onclick="cook()">🍳 烹饪!</button>
+  </div>
+
+  <div class="overlay" id="caughtOverlay">
+    <div class="popup">
+      <div class="popup-msg" id="caughtMsg">钓到啦！</div>
+      <div class="caught-stage" id="caughtStage"></div>
+      <div class="caught-cn" id="caughtCn"></div>
+      <div style="margin:6px 0;"><span class="rarity-tag" id="rarityTag">普通</span></div>
+      <button class="popup-btn" id="caughtBtn" onclick="closeCaught()">放进桶里 ✨</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="madeOverlay">
+    <div class="popup">
+      <div class="popup-emoji" id="madeEmoji">✨</div>
+      <div class="popup-word" id="madeWord">word</div>
+      <div class="popup-cn" id="madeCn">中文</div>
+      <div class="popup-msg" id="madeBonus">新单词收入图鉴！</div>
+      <button class="popup-btn" onclick="closeMade()">太棒了！</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="failOverlay">
+    <div class="popup goofy-popup">
+      <div class="goofy-wrap">
+        <div class="goofy-face" id="goofyFace">🤪</div>
+        <div class="x-badge">✕</div>
+      </div>
+      <div class="wrong-label">✕ 不是单词</div>
+      <div class="popup-word" id="failWord" style="font-size:24px; color:#e23b3b; font-style:italic; text-decoration:line-through; text-decoration-color:#e23b3b;">funnyword</div>
+      <div class="popup-msg" id="failMsg" style="color:#7a6cff; font-weight:700;">哎呀，这个词不存在啦！</div>
+      <div class="popup-cn-small">再换两个试试看～ 🐟</div>
+      <div style="display:flex; gap:8px; justify-content:center;">
+        <button class="popup-btn secondary" onclick="closeFail(true)">放回去</button>
+        <button class="popup-btn" onclick="closeFail(false)">再来</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="rodOverlay">
+    <div class="popup">
+      <div id="rodInfo"></div>
+      <button class="popup-btn" onclick="closeRod()">好的！</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="dexOverlay">
+    <div class="popup" style="max-width: 390px;">
+      <h2 style="font-family:'Caveat',cursive; font-size:30px; margin-bottom:2px;">📖 单词图鉴</h2>
+      <div class="dex-counter"><span id="dexProgress">0</span> / <span id="dexTotal">0</span> 个单词</div>
+      <div class="dex-statbar">
+        <div class="dex-stat">🎣 钓鱼 <b id="dexCaught">0</b></div>
+        <div class="dex-stat">🎏 鱼竿 <b id="dexRod">木竿</b></div>
+      </div>
+      <div class="dex-progressbar"><div class="dex-progressfill" id="dexProgFill"></div></div>
+      <div class="dex-tabs" id="dexTabs"></div>
+      <div class="dex-grid" id="dexGrid"></div>
+      <div style="display:flex; gap:8px; justify-content:center;">
+        <button class="popup-btn secondary" onclick="confirmReset()" style="font-size:16px;">清空进度</button>
+        <button class="popup-btn" onclick="closeDex()">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== PRECIOUS CREATURE SHAPES v4 =====
+
+// More polished: layered strokes, eye highlights, body patterns, accent details
+const INK = '#2b3040';
+const INK_SOFT = '#5a6175';
+
+function eye(cx, cy, r=5){
+  return `<circle cx="${cx}" cy="${cy}" r="${r+0.5}" fill="#fff" stroke="${INK}" stroke-width="1.5"/>
+    <circle cx="${cx}" cy="${cy}" r="${r*0.65}" fill="${INK}"/>
+    <circle cx="${cx+1.2}" cy="${cy-1.4}" r="${r*0.32}" fill="#fff"/>
+    <circle cx="${cx-r*0.4}" cy="${cy+r*0.5}" r="${r*0.18}" fill="#fff" opacity="0.7"/>`;
+}
+function blush(cx, cy){
+  return `<ellipse cx="${cx}" cy="${cy}" rx="4" ry="2.2" fill="#ff6b8a" opacity="0.45"/>`;
+}
+function smile(cx, cy, w=9){
+  return `<path d="M${cx-w/2} ${cy} q${w/2} ${w*0.5} ${w} 0" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+}
+function gradient(id, c, d){
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="${c}" stop-opacity="1"/>
+    <stop offset="100%" stop-color="${d}" stop-opacity="1"/>
+  </linearGradient></defs>`;
+}
+
+const CREATURES = {
+  // generic chubby fish — polished baseline
+  fish(c, d, id){
+    const g = `g${id||0}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 30 L-8 14 Q-3 30 -8 46 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M-2 22 L-6 30 L-2 38" stroke="${INK_SOFT}" stroke-width="1.5" fill="none" opacity="0.6"/></g>` +
+      `<ellipse cx="46" cy="30" rx="38" ry="23" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // scales hint
+      `<path d="M30 24 q4 2 8 0 M40 24 q4 2 8 0 M50 24 q4 2 8 0 M62 24 q4 2 8 0
+                M28 30 q4 2 8 0 M38 30 q4 2 8 0 M48 30 q4 2 8 0 M60 30 q4 2 8 0
+                M30 36 q4 2 8 0 M40 36 q4 2 8 0 M50 36 q4 2 8 0 M62 36 q4 2 8 0"
+              stroke="${INK}" stroke-width="0.8" fill="none" opacity="0.18"/>` +
+      // belly highlight
+      `<ellipse cx="44" cy="40" rx="22" ry="6" fill="#fff" opacity="0.25"/>` +
+      `<g class="fin-anim"><path d="M38 10 Q46 0 56 10 Q48 14 38 10 Z" fill="${d}" stroke="${INK}" stroke-width="2"/></g>` +
+      `<path d="M28 50 Q38 60 48 50 Q38 56 28 50 Z" fill="${d}" stroke="${INK}" stroke-width="2"/>` +
+      eye(70, 26) + blush(64, 36) + smile(62, 38, 9);
+  },
+
+  // CUP — coffee/tea cup with steam and handle
+  cup(c, d, id){
+    const g = `g${id||1}`;
+    return gradient(g,c,d) +
+      // steam
+      `<path d="M36 0 q4 -8 0 -14 M48 -2 q4 -8 0 -14 M60 0 q4 -8 0 -14"
+        stroke="${INK_SOFT}" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.45"/>` +
+      // saucer
+      `<ellipse cx="46" cy="58" rx="32" ry="5" fill="${d}" stroke="${INK}" stroke-width="2.5"/>` +
+      // body
+      `<path d="M18 14 L74 14 L70 52 Q46 60 22 52 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // handle
+      `<path d="M74 22 q14 2 12 14 q-2 10 -14 12" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>` +
+      // rim
+      `<ellipse cx="46" cy="14" rx="28" ry="5" fill="${c}" stroke="${INK}" stroke-width="2.5"/>` +
+      `<ellipse cx="46" cy="14" rx="22" ry="2.5" fill="${d}" opacity="0.6"/>` +
+      // highlight
+      `<path d="M26 22 Q26 38 30 50" stroke="#fff" stroke-width="3" fill="none" opacity="0.4" stroke-linecap="round"/>` +
+      eye(38, 30) + eye(56, 30) + blush(34, 40) + blush(60, 40) + smile(47, 40, 11);
+  },
+
+  // STAR — five point with sparkle
+  star(c, d, id){
+    const g = `g${id||2}`;
+    return gradient(g,c,d) +
+      // sparkles around
+      `<path d="M88 12 l2 -4 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 z" fill="#fff" opacity="0.7"/>` +
+      `<path d="M6 50 l1.5 -3 l1.5 3 l3 1.5 l-3 1.5 l-1.5 3 l-1.5 -3 l-3 -1.5 z" fill="#fff" opacity="0.6"/>` +
+      `<g class="tail-anim"><path d="M2 30 L-12 14 Q-7 30 -12 46 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      // star body with inner gradient
+      `<path d="M46 2 L57 22 L80 24 L62 39 L68 62 L46 49 L24 62 L30 39 L12 24 L35 22 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // inner highlight
+      `<path d="M46 12 L52 24 L66 26 L56 35" fill="none" stroke="#fff" stroke-width="2" opacity="0.5" stroke-linecap="round"/>` +
+      eye(38, 30) + eye(54, 30) + blush(32, 38) + blush(60, 38) + smile(46, 39, 10);
+  },
+
+  // MOON — crescent with stars
+  moon(c, d, id){
+    const g = `g${id||3}`;
+    return gradient(g,c,d) +
+      // sparkle stars
+      `<path d="M72 8 l1.5 -3 l1.5 3 l3 1.5 l-3 1.5 l-1.5 3 l-1.5 -3 l-3 -1.5 z" fill="#fff" opacity="0.85"/>` +
+      `<circle cx="80" cy="40" r="2" fill="#fff" opacity="0.75"/>` +
+      `<circle cx="76" cy="54" r="1.5" fill="#fff" opacity="0.6"/>` +
+      `<g class="tail-anim"><path d="M10 30 L-4 16 Q1 30 -4 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      // crescent
+      `<path d="M58 4 Q22 8 22 36 Q24 60 56 58 Q30 44 30 30 Q30 16 58 4 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // craters
+      `<circle cx="38" cy="20" r="3" fill="${d}" opacity="0.5"/>` +
+      `<circle cx="36" cy="44" r="2.5" fill="${d}" opacity="0.5"/>` +
+      `<circle cx="46" cy="32" r="2" fill="${d}" opacity="0.4"/>` +
+      // highlight
+      `<path d="M28 18 Q24 30 28 42" stroke="#fff" stroke-width="2.5" fill="none" opacity="0.5" stroke-linecap="round"/>` +
+      eye(42, 24) + blush(40, 36) + smile(40, 36, 8);
+  },
+
+  // SUN — round with rays
+  sun(c, d, id){
+    const g = `g${id||4}`;
+    let rays = '';
+    for(let i=0;i<12;i++){
+      const a=(i/12)*Math.PI*2;
+      const x1=46+Math.cos(a)*26, y1=30+Math.sin(a)*26;
+      const x2=46+Math.cos(a)*36, y2=30+Math.sin(a)*36;
+      rays += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${d}" stroke-width="4" stroke-linecap="round"/>`;
+      rays += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
+    }
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M10 30 L-4 16 Q1 30 -4 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      rays +
+      `<circle cx="46" cy="30" r="24" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // inner glow
+      `<circle cx="40" cy="22" r="9" fill="#fff" opacity="0.45"/>` +
+      eye(38, 26) + eye(54, 26) + blush(32, 36) + blush(60, 36) + smile(46, 36, 12);
+  },
+
+  // DRAGON — serpentine with horn, scales, fierce-cute
+  dragon(c, d, id){
+    const g = `g${id||5}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M2 30 L-14 14 Q-4 30 -14 46 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      // S-curve body
+      `<path d="M2 30 Q22 12 42 26 Q60 38 76 26 Q88 20 90 30 Q88 40 76 36 Q60 50 42 36 Q22 26 2 30 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // back spikes
+      `<path d="M26 16 l4 -9 l4 9 z M40 18 l4 -10 l4 10 z M54 16 l4 -9 l4 9 z" fill="${d}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
+      // belly stripe
+      `<path d="M14 32 Q42 42 76 32" stroke="#fff" stroke-width="2.5" fill="none" opacity="0.35"/>` +
+      // horn
+      `<path d="M82 18 q9 -2 8 9" stroke="${INK}" stroke-width="2.5" fill="none" stroke-linecap="round"/>` +
+      // whiskers
+      `<path d="M78 32 q6 4 12 2 M78 36 q5 5 10 4" stroke="${INK}" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.7"/>` +
+      eye(76, 26) + blush(72, 34) +
+      `<path d="M81 36 q4 2 7 0" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  },
+
+  // FIRE — flame body with inner heat
+  fire(c, d, id){
+    const g = `g${id||6}`;
+    return gradient(g, '#fff5cc', c) +
+      `<g class="tail-anim"><path d="M6 38 L-8 24 Q-3 38 -8 52 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      // flame outer
+      `<path d="M46 -8 Q62 12 58 26 Q70 18 66 34 Q64 56 44 58 Q22 56 22 36 Q22 22 34 26 Q30 10 46 -8 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // inner flame
+      `<path d="M44 14 Q54 26 50 38 Q44 46 40 38 Q34 28 44 14 Z" fill="${d}" opacity="0.6"/>` +
+      `<path d="M44 26 Q48 34 46 42 Q42 38 44 26 Z" fill="#fff" opacity="0.5"/>` +
+      eye(38, 34) + eye(52, 34) + blush(32, 42) + blush(56, 42) + smile(45, 42, 9);
+  },
+
+  // WATER DROP — droplet with shine
+  drop(c, d, id){
+    const g = `g${id||7}`;
+    return gradient(g, '#fff', c) +
+      `<g class="tail-anim"><path d="M6 36 L-8 22 Q-3 36 -8 50 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      `<path d="M46 -6 Q72 26 66 44 Q58 62 44 62 Q24 60 24 42 Q24 24 46 -6 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // shine
+      `<path d="M32 22 Q28 36 32 50" stroke="#fff" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"/>` +
+      `<circle cx="58" cy="20" r="3" fill="#fff" opacity="0.6"/>` +
+      eye(40, 36) + eye(54, 36) + blush(34, 46) + blush(58, 46) + smile(47, 46, 9);
+  },
+
+  // SNOWFLAKE
+  snow(c, d, id){
+    const g = `g${id||8}`;
+    let spokes='';
+    for (let i=0;i<6;i++){
+      const a=(i/6)*Math.PI*2;
+      const x=46+Math.cos(a)*30, y=30+Math.sin(a)*30;
+      spokes += `<line x1="46" y1="30" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+      const mx=46+Math.cos(a)*20, my=30+Math.sin(a)*20;
+      const px=Math.cos(a+Math.PI/2)*6, py=Math.sin(a+Math.PI/2)*6;
+      spokes += `<line x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${(mx+px).toFixed(1)}" y2="${(my+py).toFixed(1)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
+      spokes += `<line x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${(mx-px).toFixed(1)}" y2="${(my-py).toFixed(1)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
+    }
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M12 30 L0 18 Q3 30 0 42 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      spokes +
+      `<circle cx="46" cy="30" r="14" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      `<circle cx="42" cy="26" r="4" fill="#fff" opacity="0.6"/>` +
+      eye(42, 28, 2.8) + eye(50, 28, 2.8) + smile(46, 33, 6);
+  },
+
+  // FLOWER — six petals + center face
+  flower(c, d, id){
+    const g = `g${id||9}`;
+    let petals='';
+    for(let i=0;i<6;i++){
+      const a=(i/6)*Math.PI*2;
+      const x=46+Math.cos(a)*18, y=30+Math.sin(a)*18;
+      petals += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="13" ry="11" fill="url(#${g})" stroke="${INK}" stroke-width="2.2" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+    }
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 30 L-6 16 Q-1 30 -6 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      petals +
+      `<circle cx="46" cy="30" r="14" fill="#ffd166" stroke="${INK}" stroke-width="2.5"/>` +
+      `<circle cx="42" cy="26" r="4" fill="#fff" opacity="0.6"/>` +
+      eye(42, 28, 3) + eye(50, 28, 3) + blush(38, 34) + blush(54, 34) + smile(46, 34, 7);
+  },
+
+  // BUTTERFLY/FLY — wings
+  wing(c, d, id){
+    const g = `g${id||10}`;
+    return gradient(g,c,d) +
+      `<g class="fin-anim"><path d="M44 30 Q10 4 6 30 Q10 56 44 30 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<circle cx="20" cy="22" r="5" fill="${d}" opacity="0.8"/><circle cx="22" cy="38" r="3.5" fill="${d}" opacity="0.7"/></g>` +
+      `<g class="fin-anim" style="animation-delay:-.3s"><path d="M48 30 Q82 4 86 30 Q82 56 48 30 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<circle cx="72" cy="22" r="5" fill="${d}" opacity="0.8"/><circle cx="70" cy="38" r="3.5" fill="${d}" opacity="0.7"/></g>` +
+      // body
+      `<ellipse cx="46" cy="30" rx="5" ry="16" fill="${INK}"/>` +
+      // antennae
+      `<path d="M44 16 q-4 -10 -8 -12 M48 16 q4 -10 8 -12" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
+      `<circle cx="36" cy="4" r="1.6" fill="${INK}"/><circle cx="56" cy="4" r="1.6" fill="${INK}"/>` +
+      eye(44, 22, 2.5) + eye(48, 22, 2.5);
+  },
+
+  // BOLT — lightning
+  bolt(c, d, id){
+    const g = `g${id||11}`;
+    return gradient(g, '#fff8a3', c) +
+      `<g class="tail-anim"><path d="M6 30 L-8 16 Q-3 30 -8 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.5"/></g>` +
+      `<path d="M54 -6 L26 32 L44 32 L34 64 L70 22 L50 22 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // inner shine
+      `<path d="M52 0 L38 22" stroke="#fff" stroke-width="3" opacity="0.6" stroke-linecap="round"/>` +
+      eye(44, 24, 3) + blush(40, 32) + smile(42, 32, 7);
+  },
+
+  // RAINBOW arc
+  arc(c, d, id){
+    return `<path d="M8 54 A40 40 0 0 1 86 54" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>` +
+      `<path d="M14 54 A34 34 0 0 1 78 54" fill="none" stroke="#ff9f43" stroke-width="6" stroke-linecap="round"/>` +
+      `<path d="M20 54 A28 28 0 0 1 72 54" fill="none" stroke="#ffd166" stroke-width="6" stroke-linecap="round"/>` +
+      `<path d="M26 54 A22 22 0 0 1 66 54" fill="none" stroke="#5fc36a" stroke-width="6" stroke-linecap="round"/>` +
+      `<path d="M32 54 A16 16 0 0 1 60 54" fill="none" stroke="#4a9eea" stroke-width="6" stroke-linecap="round"/>` +
+      `<path d="M38 54 A10 10 0 0 1 54 54" fill="none" stroke="#b06ce8" stroke-width="6" stroke-linecap="round"/>` +
+      // cloud at left as "tail"
+      `<g class="tail-anim"><ellipse cx="8" cy="56" rx="10" ry="6" fill="#fff" stroke="${INK}" stroke-width="2"/></g>` +
+      // face on the arc
+      `<circle cx="46" cy="28" r="9" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
+      eye(42, 27, 2.5) + eye(50, 27, 2.5) + blush(38, 32) + blush(54, 32) + smile(46, 31, 6);
+  },
+
+  // CAT/DOG pet
+  pet(c, d, id){
+    const g = `g${id||12}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 36 L-6 22 Q-1 36 -6 50 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      // ears (pointed)
+      `<path d="M28 18 L22 2 L40 14 Z M64 18 L70 2 L52 14 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<path d="M26 16 L26 8 L36 14 M66 16 L66 8 L56 14" fill="#ffb3c0" opacity="0.6"/>` +
+      // head
+      `<circle cx="46" cy="34" r="24" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // belly fluff
+      `<ellipse cx="46" cy="44" rx="14" ry="6" fill="#fff" opacity="0.3"/>` +
+      eye(38, 30) + eye(54, 30) +
+      `<path d="M44 40 q2 3 4 0" stroke="${INK}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` +
+      `<path d="M44 40 q-3 4 -7 3 M48 40 q3 4 7 3" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
+      blush(32, 40) + blush(60, 40) +
+      // whiskers
+      `<path d="M22 36 h-10 M22 42 h-10 M70 36 h10 M70 42 h10" stroke="${INK}" stroke-width="1.4" opacity="0.5"/>`;
+  },
+
+  // BOW — ribbon bow
+  bow(c, d, id){
+    const g = `g${id||13}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 30 L-6 16 Q-1 30 -6 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<path d="M44 30 L18 14 Q12 30 18 46 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<path d="M48 30 L74 14 Q80 30 74 46 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<path d="M40 50 L34 64 M52 50 L58 64" stroke="${d}" stroke-width="6" stroke-linecap="round"/>` +
+      `<rect x="40" y="22" width="12" height="16" rx="3" fill="${d}" stroke="${INK}" stroke-width="2.5"/>` +
+      `<path d="M22 18 q-2 12 0 24" stroke="#fff" stroke-width="2" fill="none" opacity="0.5"/>` +
+      eye(38, 28, 3) + eye(54, 28, 3) + smile(46, 34, 7);
+  },
+
+  // GOLD medal
+  gold(c, d, id){
+    const g = `g${id||14}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 30 L-6 16 Q-1 30 -6 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      // ribbon
+      `<path d="M30 4 L46 22 L62 4" stroke="#ef4444" stroke-width="5" fill="none" stroke-linecap="round"/>` +
+      `<circle cx="46" cy="34" r="22" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      `<circle cx="46" cy="34" r="16" fill="none" stroke="${INK}" stroke-width="1.5" opacity="0.6"/>` +
+      `<path d="M46 24 l3 7 h7 l-6 5 2 8 -6 -5 -6 5 2 -8 -6 -5 h7 z" fill="#fff" stroke="${INK}" stroke-width="1.2"/>` +
+      `<ellipse cx="40" cy="28" rx="6" ry="3" fill="#fff" opacity="0.45"/>` +
+      eye(36, 26, 2.5);
+  },
+
+  // jelly — used for academic/legendary
+  jelly(c, d, id){
+    const g = `g${id||15}`;
+    return gradient(g,c,d) +
+      `<path d="M14 26 Q46 -6 78 26 Q46 36 14 26 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // tentacles
+      `<g class="tail-anim">
+        <path d="M22 28 Q20 52 24 60 M34 30 Q36 56 32 64 M46 30 Q46 56 46 64 M58 30 Q56 56 60 64 M70 28 Q72 52 68 60"
+              stroke="${d}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M22 28 Q20 52 24 60 M34 30 Q36 56 32 64 M46 30 Q46 56 46 64 M58 30 Q56 56 60 64 M70 28 Q72 52 68 60"
+              stroke="${INK}" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.4"/>
+      </g>` +
+      // dome highlight
+      `<path d="M24 18 Q30 12 38 14" stroke="#fff" stroke-width="3" fill="none" opacity="0.7" stroke-linecap="round"/>` +
+      eye(38, 22, 3.5) + eye(54, 22, 3.5) + blush(34, 28) + blush(58, 28) + smile(46, 28, 8);
+  },
+
+  // BEE — striped with wings
+  bee(c, d, id){
+    const g = `g${id||16}`;
+    return gradient(g, '#ffe066', '#f5a623') +
+      `<g class="fin-anim"><ellipse cx="34" cy="14" rx="13" ry="8" fill="#fff" stroke="${INK}" stroke-width="2" opacity="0.85"/>` +
+      `<path d="M28 14 Q28 8 36 8" stroke="${INK_SOFT}" stroke-width="1.2" fill="none" opacity="0.6"/></g>` +
+      `<g class="fin-anim" style="animation-delay:-.3s"><ellipse cx="58" cy="14" rx="13" ry="8" fill="#fff" stroke="${INK}" stroke-width="2" opacity="0.85"/>` +
+      `<path d="M64 14 Q64 8 56 8" stroke="${INK_SOFT}" stroke-width="1.2" fill="none" opacity="0.6"/></g>` +
+      `<g class="tail-anim"><path d="M10 34 L-4 20 Q1 34 -4 48 Z" fill="${INK}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<ellipse cx="46" cy="34" rx="28" ry="20" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      `<path d="M36 18 Q36 50 36 50 M50 18 Q50 50 50 50 M62 22 Q62 46 62 46" stroke="${INK}" stroke-width="4.5"/>` +
+      `<path d="M26 30 L24 38" stroke="${INK}" stroke-width="3"/>` +
+      // stinger
+      `<path d="M74 36 L84 38 L74 40 Z" fill="${INK}"/>` +
+      eye(66, 28) + blush(64, 36) + smile(60, 38, 7);
+  },
+
+  // CAKE — tiered with cherry
+  cake(c, d, id){
+    const g = `g${id||17}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 38 L-6 24 Q-1 38 -6 52 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      // base
+      `<rect x="20" y="34" width="52" height="20" rx="3" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // frosting drips
+      `<path d="M20 34 Q26 40 32 34 Q38 40 44 34 Q50 40 56 34 Q62 40 68 34 Q72 38 72 34" fill="#ffe4e8" stroke="${INK}" stroke-width="2"/>` +
+      // top tier
+      `<rect x="30" y="20" width="32" height="14" rx="3" fill="#fff5f5" stroke="${INK}" stroke-width="2.5"/>` +
+      // candle
+      `<rect x="44" y="10" width="4" height="10" fill="#fff" stroke="${INK}" stroke-width="1.5"/>` +
+      `<path d="M46 4 q-2 4 0 6 q2 -2 0 -6 Z" fill="#ffb627"/>` +
+      // cherry
+      `<circle cx="46" cy="22" r="3" fill="#ef4444" stroke="${INK}" stroke-width="1.5"/>` +
+      eye(36, 42) + eye(56, 42) + blush(30, 48) + blush(62, 48) + smile(46, 48, 8);
+  },
+
+  // HOUSE — with chimney smoke
+  house(c, d, id){
+    const g = `g${id||18}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M12 40 L-2 26 Q3 40 -2 54 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      // smoke
+      `<circle cx="64" cy="2" r="3" fill="#fff" opacity="0.7"/>` +
+      `<circle cx="68" cy="-2" r="2.5" fill="#fff" opacity="0.5"/>` +
+      // body
+      `<rect x="22" y="28" width="48" height="28" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // roof
+      `<path d="M16 28 L46 6 L76 28 Z" fill="${d}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      // chimney
+      `<rect x="60" y="10" width="8" height="10" fill="${d}" stroke="${INK}" stroke-width="2"/>` +
+      // door
+      `<rect x="40" y="40" width="12" height="16" fill="#8a5a3a" stroke="${INK}" stroke-width="2"/>` +
+      `<circle cx="49" cy="48" r="1" fill="${INK}"/>` +
+      // windows
+      `<rect x="28" y="34" width="8" height="8" fill="#ffe066" stroke="${INK}" stroke-width="1.8"/>` +
+      `<rect x="56" y="34" width="8" height="8" fill="#ffe066" stroke="${INK}" stroke-width="1.8"/>` +
+      `<path d="M28 38 h8 M32 34 v8 M56 38 h8 M60 34 v8" stroke="${INK}" stroke-width="1"/>`;
+  },
+
+  // TOOTH
+  tooth(c, d, id){
+    const g = `g${id||19}`;
+    return gradient(g, '#fff', '#e8e0d0') +
+      `<g class="tail-anim"><path d="M8 32 L-6 18 Q-1 32 -6 46 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<path d="M26 12 Q46 4 66 12 Q72 30 60 40 Q56 56 50 44 Q46 38 42 44 Q36 56 32 40 Q20 30 26 12 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<path d="M34 18 Q40 22 38 30" stroke="#fff" stroke-width="3" fill="none" opacity="0.7" stroke-linecap="round"/>` +
+      eye(40, 24) + eye(54, 24) + blush(34, 32) + blush(58, 32) + smile(47, 32, 8);
+  },
+
+  // BRUSH
+  brush(c, d, id){
+    const g = `g${id||20}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M6 30 L-8 16 Q-3 30 -8 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<rect x="14" y="22" width="46" height="16" rx="5" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      `<path d="M60 14 L84 8 L84 52 L60 46 Z" fill="${d}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<path d="M64 12 v36 M68 11 v38 M72 10 v40 M76 9 v42 M80 8 v44" stroke="${INK}" stroke-width="1" opacity="0.5"/>` +
+      eye(26, 30, 3) + blush(22, 34) + smile(30, 34, 6);
+  },
+
+  // BALL — soccer
+  ball(c, d, id){
+    const g = `g${id||21}`;
+    return gradient(g, '#fff', '#cfd6e0') +
+      `<g class="tail-anim"><path d="M8 30 L-6 16 Q-1 30 -6 44 Z" fill="${INK}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<circle cx="46" cy="30" r="26" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // soccer pattern
+      `<polygon points="46,16 54,22 51,32 41,32 38,22" fill="${INK}"/>` +
+      `<path d="M38 22 L26 18 M54 22 L66 18 M51 32 L60 42 M41 32 L32 42 M46 16 L46 6" stroke="${INK}" stroke-width="2"/>` +
+      eye(34, 28, 2.5) + eye(58, 28, 2.5) + smile(46, 44, 8);
+  },
+
+  // BOX/parcel
+  box(c, d, id){
+    const g = `g${id||22}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 30 L-6 16 Q-1 30 -6 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<rect x="18" y="14" width="56" height="40" rx="3" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // ribbon
+      `<rect x="42" y="14" width="8" height="40" fill="#ef4444" stroke="${INK}" stroke-width="1.5"/>` +
+      `<rect x="18" y="30" width="56" height="8" fill="#ef4444" stroke="${INK}" stroke-width="1.5"/>` +
+      // bow
+      `<path d="M42 18 L36 8 L42 14 Z M50 18 L56 8 L50 14 Z" fill="#ef4444" stroke="${INK}" stroke-width="1.5"/>` +
+      eye(28, 44, 2.5) + eye(64, 44, 2.5) + smile(46, 50, 6);
+  },
+
+  // MILK carton
+  milk(c, d, id){
+    const g = `g${id||23}`;
+    return gradient(g, '#fff', '#dde4f0') +
+      `<g class="tail-anim"><path d="M8 34 L-6 20 Q-1 34 -6 48 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<path d="M28 52 L28 22 L40 8 L52 22 L52 52 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<rect x="32" y="30" width="16" height="14" fill="#4a9eea" stroke="${INK}" stroke-width="1.8"/>` +
+      `<path d="M34 36 q3 -2 6 0 q3 2 6 0" stroke="#fff" stroke-width="1.5" fill="none"/>` +
+      eye(35, 24, 2.5) + eye(45, 24, 2.5) + smile(40, 28, 6) +
+      `<g class="tail-anim"><circle cx="68" cy="34" r="5" fill="${c}" stroke="${INK}" stroke-width="2"/></g>`;
+  },
+
+  // MAN — stick figure refined
+  man(c, d, id){
+    const g = `g${id||24}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M8 36 L-6 22 Q-1 36 -6 50 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      `<circle cx="46" cy="14" r="10" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // hair tuft
+      `<path d="M40 6 q4 -4 8 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+      // body
+      `<path d="M46 24 L46 46 M40 30 L32 38 M52 30 L60 38 M46 46 L36 58 M46 46 L56 58" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>` +
+      // shirt
+      `<path d="M40 28 Q46 32 52 28" stroke="${INK}" stroke-width="3" fill="none"/>` +
+      eye(43, 13, 2.2) + eye(49, 13, 2.2) + blush(38, 18) + blush(54, 18) + smile(46, 17, 5);
+  },
+
+  // SHIP
+  ship(c, d, id){
+    const g = `g${id||25}`;
+    return gradient(g,c,d) +
+      `<g class="tail-anim"><path d="M4 44 L-10 30 Q-5 44 -10 58 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      // waves at bottom
+      `<path d="M10 56 Q20 52 30 56 Q40 52 50 56 Q60 52 70 56 Q80 52 86 56" stroke="#fff" stroke-width="2" fill="none" opacity="0.6"/>` +
+      // hull
+      `<path d="M14 40 L78 40 L66 56 L26 56 Z" fill="url(#${g})" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<line x1="14" y1="44" x2="78" y2="44" stroke="${INK}" stroke-width="1.5" opacity="0.5"/>` +
+      // mast
+      `<line x1="46" y1="40" x2="46" y2="8" stroke="${INK}" stroke-width="2.5"/>` +
+      // sail
+      `<path d="M46 10 L68 32 L46 32 Z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+      `<path d="M46 32 L30 32 L46 16 Z" fill="#ffd166" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+      // flag
+      `<path d="M46 8 L52 12 L46 14 Z" fill="#ef4444" stroke="${INK}" stroke-width="1.2"/>` +
+      eye(34, 48, 2.5) + eye(54, 48, 2.5) + smile(44, 52, 6);
+  },
+
+  // LIGHT bulb
+  light(c, d, id){
+    const g = `g${id||26}`;
+    return gradient(g, '#fff7c2', '#ffd166') +
+      `<g class="tail-anim"><path d="M8 30 L-6 16 Q-1 30 -6 44 Z" fill="${d}" stroke="${INK}" stroke-width="2.2"/></g>` +
+      // sparkle rays
+      `<path d="M22 12 l-6 -6 M70 12 l6 -6 M46 -4 v-6" stroke="${d}" stroke-width="3" stroke-linecap="round"/>` +
+      // bulb
+      `<circle cx="46" cy="26" r="20" fill="url(#${g})" stroke="${INK}" stroke-width="2.5"/>` +
+      // filament hint
+      `<path d="M40 24 Q46 30 52 24" stroke="${d}" stroke-width="1.5" fill="none" opacity="0.6"/>` +
+      // base
+      `<rect x="38" y="44" width="16" height="10" rx="2" fill="${INK_SOFT}" stroke="${INK}" stroke-width="2"/>` +
+      `<line x1="38" y1="48" x2="54" y2="48" stroke="${INK}" stroke-width="1"/>` +
+      `<line x1="38" y1="51" x2="54" y2="51" stroke="${INK}" stroke-width="1"/>` +
+      // shine
+      `<ellipse cx="40" cy="20" rx="6" ry="3" fill="#fff" opacity="0.6"/>` +
+      eye(40, 28) + eye(52, 28) + blush(34, 36) + blush(58, 36) + smile(46, 36, 8);
+  },
+};
+
+
+
+const SHAPE_MAP = {
+  sun:'sun', fish:'fish', house:'house', fire:'fire', star:'star',
+  rain:'drop', snow:'snow', cat:'pet', dog:'pet', foot:'fish',
+  flower:'flower', bee:'bee', tooth:'tooth', brush:'brush', ball:'ball',
+  box:'box', milk:'milk', man:'man', ship:'ship', light:'light',
+  bow:'bow', fly:'wing', rise:'arc', berry:'fish', cake:'cake',
+  storm:'jelly', water:'drop', melon:'ball', fall:'flower', car:'box',
+  yard:'house', cup:'cup', bowl:'cup', dragon:'dragon', butter:'cake',
+  thunder:'bolt', gold:'gold', rainbow_g:'arc', moon:'moon', ruby:'gold', crown:'star',
+  eye:'ball', hair:'flower', hand:'fish', bed:'box', room:'house', rail:'fish',
+  road:'fish', play:'star', ground:'ball', pop:'star', corn:'fish',
+  pan:'cup', tea:'cup', pot:'cup', pen:'fish', book:'box', note:'star',
+  bird:'wing', egg:'ball', cow:'pet', pig:'pet', sea:'drop', shell:'cup',
+  sand:'ball', wind:'jelly', mill:'house', side:'box', walk:'man',
+  day:'sun', time:'gold', key:'fish', lady:'man', bug:'bee', horse:'pet',
+  weed:'flower', set:'sun', works:'star', bath:'cup', board:'box', case:'box',
+  bread:'cake', plant:'flower', boy:'man', black:'box', blue:'box', straw:'fish', brow:'flower', drop:'drop',
+  un:'star', re:'star', pre:'star', er:'gold', ing:'gold', ed:'gold', ful:'gold', less:'gold',
+  bio:'jelly', geo:'jelly', photo:'jelly', tele:'jelly', graph:'jelly', logy:'jelly',
+  scope:'jelly', auto:'jelly', micro:'jelly', phone:'jelly',
+  fill:'cup', lock:'box', happy:'ball', school:'house', help:'man', fear:'ball',
+};
+
+// dispatcher: build full <svg> for a block id + colors
+function fishSVG(shapeName, color, dark) {
+  // shapeName is a creature shape directly (preferred), or fallback via SHAPE_MAP
+  const shape = (CREATURES[shapeName] ? shapeName : (SHAPE_MAP[shapeName] || 'fish'));
+  const fn = CREATURES[shape] || CREATURES.fish;
+  const INKC = '#2b3040';
+  // universal tail fin (behind the body) — guarantees every creature reads as a FISH
+  const tailFin = `<g class="tail-anim">
+    <path d="M2 30 Q-16 12 -16 30 Q-16 48 2 30 Z" fill="${color}" stroke="${INKC}" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M-2 30 L-13 20 M-2 30 L-13 40" stroke="${INKC}" stroke-width="1.6" opacity="0.5"/>
+  </g>`;
+  // a small bottom fin for extra fishiness
+  const bottomFin = `<path d="M40 56 Q48 66 56 56 Q48 60 40 56 Z" fill="${dark}" stroke="${INKC}" stroke-width="2" stroke-linejoin="round"/>`;
+  return `<svg viewBox="-20 -10 120 80">${tailFin}${bottomFin}${fn(color, dark)}</svg>`;
+}
+
+// Fish It rarity colors: white → green → blue → purple → gold → cyan(secret)
+const RARITY_COLORS = {
+  1: ['#f4f1ea', '#cfc8b8'],  // white  基础
+  2: ['#5fc36a', '#3a9c46'],  // green  常见
+  3: ['#4a9eea', '#2d72c4'],  // blue   稀有
+  4: ['#b06ce8', '#8a3fd0'],  // purple 史诗
+  5: ['#f5c542', '#e0a01f'],  // gold   传说
+  6: ['#ef4444', '#b91c1c'],  // red    红鱼
+  7: ['#3ad6d6', '#1fa8a8'],  // cyan   秘密
+};
+
+// ============ DATA ============
+// rarity: 1 common .. 5 secret/legendary
+// ============== 8 ISLANDS × SHALLOW LAYER DATA ==============
+// Each island has a coherent set of blocks + recipes that share root words,
+// so kids see the same core word repeatedly. Easy 2-piece compounds + a basic suffix.
+
+const ISLANDS = [
+  // ============== 1) SUN 岛 ☀️ ==============
+  { id:'sun', name:'阳光岛', emoji:'☀️', color:'#f5c542',
+    layers: [
+      { // surface
+        blocks: [
+          {id:'sun',   text:'sun',   cn:'太阳', rarity:1, shape:'sun'},
+          {id:'fish',  text:'fish',  cn:'鱼',   rarity:1, shape:'fish'},
+          {id:'day',   text:'day',   cn:'天',   rarity:2, shape:'sun'},
+          {id:'up',    text:'up',    cn:'上',   rarity:2, shape:'arc'},
+          {id:'ny',    text:'ny',    cn:'…的',  rarity:2, shape:'gold', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['sun','fish'], word:'sunfish', cn:'翻车鱼', emoji:'🐠'},
+          {parts:['sun','day'],  word:'sunday',  cn:'星期天', emoji:'📅'},
+          {parts:['sun','up'],   word:'sunup',   cn:'日出',   emoji:'🌅'},
+          {parts:['sun','ny'],   word:'sunny',   cn:'晴朗的', emoji:'☀️'},
+        ]
+      },
+      { // shallow (current layer expanded a bit)
+        blocks: [
+          {id:'sun',    text:'sun',    cn:'太阳', rarity:1, shape:'sun'},
+          {id:'flower', text:'flower', cn:'花',   rarity:2, shape:'flower'},
+          {id:'light',  text:'light',  cn:'光',   rarity:2, shape:'light'},
+          {id:'rise',   text:'rise',   cn:'升',   rarity:2, shape:'arc'},
+          {id:'set',    text:'set',    cn:'落',   rarity:3, shape:'arc'},
+          {id:'shine',  text:'shine',  cn:'闪耀', rarity:3, shape:'star'},
+          {id:'burn',   text:'burn',   cn:'烧',   rarity:4, shape:'fire'},
+          {id:'star',   text:'star',   cn:'星',   rarity:3, shape:'star'},
+        ],
+        recipes: [
+          {parts:['sun','flower'], word:'sunflower', cn:'向日葵', emoji:'🌻'},
+          {parts:['sun','light'],  word:'sunlight',  cn:'阳光',   emoji:'🌞'},
+          {parts:['sun','rise'],   word:'sunrise',   cn:'日出',   emoji:'🌅'},
+          {parts:['sun','set'],    word:'sunset',    cn:'日落',   emoji:'🌇'},
+          {parts:['sun','shine'],  word:'sunshine',  cn:'阳光',   emoji:'🌞'},
+          {parts:['sun','burn'],   word:'sunburn',   cn:'晒伤',   emoji:'🔥'},
+          {parts:['star','light'], word:'starlight', cn:'星光',   emoji:'⭐'},
+        ]
+      },
+      { // mid (add affixes)
+        blocks: [
+          {id:'sun',    text:'sun',   cn:'太阳', rarity:1, shape:'sun'},
+          {id:'shine',  text:'shine', cn:'闪耀', rarity:2, shape:'star'},
+          {id:'er',     text:'er',    cn:'…者',  rarity:2, shape:'gold', type:'suffix'},
+          {id:'ing',    text:'ing',   cn:'…ing', rarity:2, shape:'gold', type:'suffix'},
+          {id:'ed',     text:'ed',    cn:'…过',  rarity:3, shape:'gold', type:'suffix'},
+          {id:'less',   text:'less',  cn:'无…',  rarity:3, shape:'gold', type:'suffix'},
+          {id:'roof',   text:'roof',  cn:'屋顶', rarity:3, shape:'house'},
+          {id:'glasses',text:'glasses',cn:'眼镜',rarity:4, shape:'ball'},
+        ],
+        recipes: [
+          {parts:['sun','shine','ing'], word:'sunshining',cn:'阳光照耀',emoji:'🌞'},
+          {parts:['sun','ed'],     word:'sunned',    cn:'晒过',   emoji:'☀️'},
+          {parts:['sun','less'],   word:'sunless',   cn:'无阳光的',emoji:'☁️'},
+          {parts:['sun','roof'],   word:'sunroof',   cn:'天窗',   emoji:'🚗'},
+          {parts:['sun','glasses'],word:'sunglasses',cn:'太阳镜', emoji:'😎'},
+          {parts:['shine','er'],   word:'shiner',    cn:'闪光的人',emoji:'✨'},
+        ]
+      },
+      { // deep — academic
+        blocks: [
+          {id:'sun',    text:'sun',    cn:'太阳', rarity:1, shape:'sun'},
+          {id:'helio',  text:'helio',  cn:'太阳(希腊)', rarity:5, shape:'jelly', type:'prefix'},
+          {id:'photo',  text:'photo',  cn:'光',   rarity:4, shape:'jelly', type:'prefix'},
+          {id:'graph',  text:'graph',  cn:'画/写', rarity:5, shape:'jelly', type:'suffix'},
+          {id:'sphere', text:'sphere', cn:'球',   rarity:5, shape:'ball', type:'suffix'},
+          {id:'tropic', text:'tropic', cn:'热带', rarity:6, shape:'flower'},
+          {id:'centric',text:'centric',cn:'中心的',rarity:6,shape:'gold', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['photo','graph'],  word:'photograph',cn:'照片',   emoji:'📷'},
+          {parts:['helio','sphere'], word:'heliosphere',cn:'日球层',emoji:'☀️'},
+          {parts:['helio','centric'],word:'heliocentric',cn:'日心的',emoji:'🌞'},
+          {parts:['helio','tropic'], word:'heliotropic',cn:'向日的',emoji:'🌻'},
+          {parts:['photo','sphere'], word:'photosphere',cn:'光球',  emoji:'🌟'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 2) WATER 岛 💧 ==============
+  { id:'water', name:'海水岛', emoji:'💧', color:'#4a9eea',
+    layers: [
+      { blocks: [
+          {id:'water', text:'water',cn:'水',  rarity:1, shape:'drop'},
+          {id:'fish',  text:'fish', cn:'鱼',  rarity:1, shape:'fish'},
+          {id:'rain',  text:'rain', cn:'雨',  rarity:2, shape:'drop'},
+          {id:'bow',   text:'bow',  cn:'弓',  rarity:2, shape:'bow'},
+          {id:'drop',  text:'drop', cn:'滴',  rarity:2, shape:'drop'},
+        ],
+        recipes: [
+          {parts:['rain','bow'],   word:'rainbow', cn:'彩虹', emoji:'🌈'},
+          {parts:['rain','drop'],  word:'raindrop',cn:'雨滴', emoji:'💧'},
+          {parts:['water','fish'], word:'waterfish',cn:'水中鱼',emoji:'🐠'},
+          {parts:['water','drop'], word:'waterdrop',cn:'水滴',emoji:'💧'},
+        ]
+      },
+      { blocks: [
+          {id:'water', text:'water',cn:'水',   rarity:1, shape:'drop'},
+          {id:'rain',  text:'rain', cn:'雨',   rarity:2, shape:'drop'},
+          {id:'sea',   text:'sea',  cn:'海',   rarity:2, shape:'drop'},
+          {id:'fall',  text:'fall', cn:'落',   rarity:2, shape:'flower'},
+          {id:'melon', text:'melon',cn:'瓜',   rarity:3, shape:'ball'},
+          {id:'way',   text:'way',  cn:'路',   rarity:3, shape:'fish'},
+          {id:'shell', text:'shell',cn:'壳',   rarity:3, shape:'cup'},
+          {id:'horse', text:'horse',cn:'马',   rarity:4, shape:'pet'},
+          {id:'bow',   text:'bow',  cn:'弓',   rarity:3, shape:'bow'},
+        ],
+        recipes: [
+          {parts:['water','fall'],  word:'waterfall', cn:'瀑布',  emoji:'🏞️'},
+          {parts:['water','melon'], word:'watermelon',cn:'西瓜',  emoji:'🍉'},
+          {parts:['water','way'],   word:'waterway',  cn:'水路',  emoji:'🛶'},
+          {parts:['sea','shell'],   word:'seashell',  cn:'海贝',  emoji:'🐚'},
+          {parts:['sea','horse'],   word:'seahorse',  cn:'海马',  emoji:'🐠'},
+          {parts:['rain','fall'],   word:'rainfall',  cn:'降雨',  emoji:'🌧️'},
+          {parts:['rain','bow'],    word:'rainbow',   cn:'彩虹',  emoji:'🌈'},
+        ]
+      },
+      { blocks: [
+          {id:'water', text:'water',cn:'水', rarity:1, shape:'drop'},
+          {id:'sea',   text:'sea', cn:'海', rarity:2, shape:'drop'},
+          {id:'er',    text:'er',  cn:'…者', rarity:2, shape:'gold', type:'suffix'},
+          {id:'ing',   text:'ing', cn:'…ing',rarity:2, shape:'gold', type:'suffix'},
+          {id:'ed',    text:'ed',  cn:'…过', rarity:3, shape:'gold', type:'suffix'},
+          {id:'less',  text:'less',cn:'无…', rarity:3, shape:'gold', type:'suffix'},
+          {id:'proof', text:'proof',cn:'防…',rarity:3, shape:'box'},
+          {id:'side',  text:'side',cn:'边',  rarity:3, shape:'box'},
+          {id:'weed',  text:'weed',cn:'草',  rarity:4, shape:'flower'},
+        ],
+        recipes: [
+          {parts:['water','er'],    word:'waterer',  cn:'浇水器', emoji:'🚿'},
+          {parts:['water','ing'],   word:'watering', cn:'浇水',   emoji:'💦'},
+          {parts:['water','ed'],    word:'watered',  cn:'浇过水', emoji:'🌱'},
+          {parts:['water','less'],  word:'waterless',cn:'无水的', emoji:'🏜️'},
+          {parts:['water','proof'], word:'waterproof',cn:'防水',  emoji:'☔'},
+          {parts:['sea','side'],    word:'seaside',  cn:'海边',   emoji:'🏖️'},
+          {parts:['sea','weed'],    word:'seaweed',  cn:'海草',   emoji:'🌿'},
+        ]
+      },
+      { blocks: [
+          {id:'water',  text:'water', cn:'水',     rarity:1, shape:'drop'},
+          {id:'hydro',  text:'hydro', cn:'水(希腊)',rarity:4, shape:'jelly', type:'prefix'},
+          {id:'aqua',   text:'aqua',  cn:'水(拉丁)',rarity:4, shape:'jelly', type:'prefix'},
+          {id:'phobic', text:'phobic',cn:'怕…的',  rarity:5, shape:'gold', type:'suffix'},
+          {id:'naut',   text:'naut',  cn:'航行者',  rarity:5, shape:'gold', type:'suffix'},
+          {id:'plane',  text:'plane', cn:'飞机',    rarity:5, shape:'wing'},
+          {id:'rium',   text:'rium',  cn:'容器',    rarity:6, shape:'gold', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['hydro','phobic'], word:'hydrophobic', cn:'疏水的',   emoji:'💧'},
+          {parts:['aqua','rium'],    word:'aquarium',    cn:'水族馆',   emoji:'🐠'},
+          {parts:['aqua','naut'],    word:'aquanaut',    cn:'潜水员',   emoji:'🤿'},
+          {parts:['aqua','plane'],   word:'aquaplane',   cn:'滑水板',   emoji:'🏄'},
+          {parts:['hydro','plane'],  word:'hydroplane',  cn:'水上飞机', emoji:'✈️'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 3) PLAY 岛 🎮 ==============
+  { id:'play', name:'游戏岛', emoji:'🎮', color:'#ef4444',
+    layers: [
+      { blocks: [
+          {id:'play', text:'play', cn:'玩',     rarity:1, shape:'star'},
+          {id:'er',   text:'er',   cn:'…者',    rarity:1, shape:'gold', type:'suffix'},
+          {id:'ing',  text:'ing',  cn:'…ing',   rarity:2, shape:'gold', type:'suffix'},
+          {id:'ed',   text:'ed',   cn:'…过',    rarity:2, shape:'gold', type:'suffix'},
+          {id:'s',    text:'s',    cn:'…s',     rarity:2, shape:'gold', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['play','er'],  word:'player', cn:'玩家',   emoji:'🎮'},
+          {parts:['play','ing'], word:'playing',cn:'正在玩', emoji:'🎯'},
+          {parts:['play','ed'],  word:'played', cn:'玩过',   emoji:'✅'},
+          {parts:['play','s'],   word:'plays',  cn:'玩(三单)',emoji:'🎲'},
+        ]
+      },
+      { blocks: [
+          {id:'play',   text:'play',  cn:'玩',     rarity:1, shape:'star'},
+          {id:'er',     text:'er',    cn:'…者',    rarity:2, shape:'gold', type:'suffix'},
+          {id:'ground', text:'ground',cn:'地面',   rarity:2, shape:'ball'},
+          {id:'room',   text:'room',  cn:'房间',   rarity:2, shape:'house'},
+          {id:'ing',    text:'ing',   cn:'…ing',   rarity:2, shape:'gold', type:'suffix'},
+          {id:'ed',     text:'ed',    cn:'…过',    rarity:3, shape:'gold', type:'suffix'},
+          {id:'mate',   text:'mate',  cn:'伙伴',   rarity:3, shape:'man'},
+          {id:'time',   text:'time',  cn:'时间',   rarity:3, shape:'gold'},
+        ],
+        recipes: [
+          {parts:['play','er'],     word:'player',    cn:'玩家',   emoji:'🎮'},
+          {parts:['play','ground'], word:'playground',cn:'游乐场', emoji:'🛝'},
+          {parts:['play','room'],   word:'playroom',  cn:'游戏室', emoji:'🧸'},
+          {parts:['play','ing'],    word:'playing',   cn:'正在玩', emoji:'🎯'},
+          {parts:['play','ed'],     word:'played',    cn:'玩过',   emoji:'✅'},
+          {parts:['play','mate'],   word:'playmate',  cn:'玩伴',   emoji:'🤝'},
+          {parts:['play','time'],   word:'playtime',  cn:'玩耍时间',emoji:'🕐'},
+        ]
+      },
+      { blocks: [
+          {id:'play',  text:'play', cn:'玩',     rarity:1, shape:'star'},
+          {id:'re',    text:'re',   cn:'再…',    rarity:2, shape:'star', type:'prefix'},
+          {id:'over',  text:'over', cn:'结束/超', rarity:3, shape:'arc', type:'prefix'},
+          {id:'out',   text:'out',  cn:'出',     rarity:3, shape:'arc', type:'prefix'},
+          {id:'er',    text:'er',   cn:'…者',    rarity:2, shape:'gold', type:'suffix'},
+          {id:'ful',   text:'ful',  cn:'充满…的', rarity:3, shape:'gold', type:'suffix'},
+          {id:'list',  text:'list', cn:'列表',   rarity:3, shape:'box'},
+          {id:'back',  text:'back', cn:'背/回',  rarity:3, shape:'box'},
+        ],
+        recipes: [
+          {parts:['re','play'],     word:'replay',    cn:'重玩',   emoji:'🔁'},
+          {parts:['over','play'],   word:'overplay',  cn:'过度玩', emoji:'😵'},
+          {parts:['out','play'],    word:'outplay',   cn:'玩赢',   emoji:'🏆'},
+          {parts:['play','ful'],    word:'playful',   cn:'好玩的', emoji:'😄'},
+          {parts:['play','list'],   word:'playlist',  cn:'播放列表',emoji:'🎵'},
+          {parts:['play','back'],   word:'playback',  cn:'回放',   emoji:'⏮️'},
+        ]
+      },
+      { blocks: [
+          {id:'play',     text:'play',    cn:'玩',     rarity:1, shape:'star'},
+          {id:'inter',    text:'inter',   cn:'之间',   rarity:5, shape:'jelly', type:'prefix'},
+          {id:'down',     text:'down',    cn:'下',     rarity:3, shape:'arc', type:'prefix'},
+          {id:'fair',     text:'fair',    cn:'公平',   rarity:4, shape:'star'},
+          {id:'role',     text:'role',    cn:'角色',   rarity:4, shape:'man'},
+          {id:'work',     text:'work',    cn:'工作',   rarity:3, shape:'box'},
+          {id:'cosplay',  text:'cosplay', cn:'角色扮演',rarity:5, shape:'man'},
+          {id:'pen',      text:'pen',     cn:'围栏/笔', rarity:3, shape:'fish'},
+        ],
+        recipes: [
+          {parts:['inter','play'],  word:'interplay', cn:'相互作用',emoji:'🔀'},
+          {parts:['down','play'],   word:'downplay',  cn:'轻描淡写',emoji:'🤫'},
+          {parts:['fair','play'],   word:'fairplay',  cn:'公平竞争',emoji:'⚖️'},
+          {parts:['role','play'],   word:'roleplay',  cn:'角色扮演',emoji:'🎭'},
+          {parts:['play','pen'],    word:'playpen',   cn:'婴儿围栏',emoji:'🛏️'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 4) HOUSE 岛 🏠 ==============
+  { id:'house', name:'家园岛', emoji:'🏠', color:'#8a5a3a',
+    layers: [
+      { blocks: [
+          {id:'house', text:'house',cn:'房子', rarity:1, shape:'house'},
+          {id:'cat',   text:'cat',  cn:'猫',   rarity:2, shape:'pet'},
+          {id:'dog',   text:'dog',  cn:'狗',   rarity:2, shape:'pet'},
+          {id:'fly',   text:'fly',  cn:'飞',   rarity:2, shape:'wing'},
+          {id:'fire',  text:'fire', cn:'火',   rarity:2, shape:'fire'},
+        ],
+        recipes: [
+          {parts:['cat','house'],   word:'cathouse',  cn:'猫窝',   emoji:'🐱'},
+          {parts:['dog','house'],   word:'doghouse',  cn:'狗窝',   emoji:'🐕'},
+          {parts:['house','fly'],   word:'housefly',  cn:'家蝇',   emoji:'🪰'},
+          {parts:['fire','house'],  word:'firehouse', cn:'消防站', emoji:'🚒'},
+        ]
+      },
+      { blocks: [
+          {id:'house', text:'house',cn:'房子', rarity:1, shape:'house'},
+          {id:'home',  text:'home', cn:'家',   rarity:2, shape:'house'},
+          {id:'fire',  text:'fire', cn:'火',   rarity:2, shape:'fire'},
+          {id:'light', text:'light',cn:'光',   rarity:2, shape:'light'},
+          {id:'dog',   text:'dog',  cn:'狗',   rarity:2, shape:'pet'},
+          {id:'work',  text:'work', cn:'工作', rarity:3, shape:'box'},
+          {id:'sick',  text:'sick', cn:'生病', rarity:3, shape:'man'},
+          {id:'town',  text:'town', cn:'城镇', rarity:3, shape:'house'},
+          {id:'bed',   text:'bed',  cn:'床',   rarity:2, shape:'box'},
+          {id:'room',  text:'room', cn:'房间', rarity:2, shape:'house'},
+        ],
+        recipes: [
+          {parts:['fire','house'],  word:'firehouse', cn:'消防站', emoji:'🚒'},
+          {parts:['light','house'], word:'lighthouse',cn:'灯塔',   emoji:'🗼'},
+          {parts:['dog','house'],   word:'doghouse',  cn:'狗窝',   emoji:'🐕'},
+          {parts:['house','work'],  word:'housework', cn:'家务',   emoji:'🧹'},
+          {parts:['home','work'],   word:'homework',  cn:'家庭作业',emoji:'📚'},
+          {parts:['home','sick'],   word:'homesick',  cn:'想家',   emoji:'💭'},
+          {parts:['home','town'],   word:'hometown',  cn:'家乡',   emoji:'🏘️'},
+          {parts:['bed','room'],    word:'bedroom',   cn:'卧室',   emoji:'🛏️'},
+        ]
+      },
+      { blocks: [
+          {id:'house', text:'house',cn:'房子', rarity:1, shape:'house'},
+          {id:'home',  text:'home', cn:'家',   rarity:2, shape:'house'},
+          {id:'er',    text:'er',   cn:'…者',  rarity:2, shape:'gold', type:'suffix'},
+          {id:'less',  text:'less', cn:'无…',  rarity:3, shape:'gold', type:'suffix'},
+          {id:'made',  text:'made', cn:'制造', rarity:3, shape:'gold', type:'suffix'},
+          {id:'wife',  text:'wife', cn:'妻子', rarity:3, shape:'man'},
+          {id:'land',  text:'land', cn:'土地', rarity:2, shape:'ball'},
+          {id:'in',    text:'in',   cn:'在内', rarity:2, shape:'star', type:'prefix'},
+          {id:'guest', text:'guest',cn:'客人', rarity:4, shape:'man'},
+          {id:'hold',  text:'hold', cn:'持有', rarity:3, shape:'box'},
+        ],
+        recipes: [
+          {parts:['house','hold'],  word:'household', cn:'家庭',   emoji:'🏘️'},
+          {parts:['house','less'],  word:'houseless', cn:'无家可归',emoji:'😢'},
+          {parts:['home','less'],   word:'homeless',  cn:'无家可归',emoji:'😢'},
+          {parts:['home','made'],   word:'homemade',  cn:'自制的', emoji:'🍪'},
+          {parts:['home','land'],   word:'homeland',  cn:'祖国',   emoji:'🌏'},
+          {parts:['house','wife'],  word:'housewife', cn:'家庭主妇',emoji:'👩'},
+          {parts:['house','guest'], word:'houseguest',cn:'住客',   emoji:'🙋'},
+          {parts:['in','house'],    word:'inhouse',   cn:'内部的', emoji:'🏢'},
+        ]
+      },
+      { blocks: [
+          {id:'house',    text:'house',  cn:'房子',  rarity:1, shape:'house'},
+          {id:'domi',     text:'domi',   cn:'家(拉丁)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'cile',     text:'cile',   cn:'住所',  rarity:5, shape:'gold', type:'suffix'},
+          {id:'estic',    text:'estic', cn:'家庭的', rarity:5, shape:'gold', type:'suffix'},
+          {id:'penthouse',text:'penthouse',cn:'顶层公寓',rarity:5,shape:'house'},
+          {id:'green',    text:'green', cn:'绿色',   rarity:3, shape:'flower'},
+          {id:'ware',     text:'ware',  cn:'器具',   rarity:4, shape:'box'},
+        ],
+        recipes: [
+          {parts:['domi','cile'],    word:'domicile',   cn:'住所',   emoji:'🏠'},
+          {parts:['domi','estic'],   word:'domestic',   cn:'家庭的', emoji:'🏡'},
+          {parts:['green','house'],  word:'greenhouse', cn:'温室',   emoji:'🌿'},
+          {parts:['house','ware'],   word:'houseware',  cn:'家居用品',emoji:'🍽️'},
+          {parts:['ware','house'],   word:'warehouse',  cn:'仓库',   emoji:'🏭'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 5) FISH 岛 🐟 ==============
+  { id:'fish', name:'鱼鱼岛', emoji:'🐟', color:'#5fc36a',
+    layers: [
+      { blocks: [
+          {id:'fish', text:'fish',cn:'鱼',   rarity:1, shape:'fish'},
+          {id:'sun',  text:'sun', cn:'太阳', rarity:2, shape:'sun'},
+          {id:'cat',  text:'cat', cn:'猫',   rarity:2, shape:'pet'},
+          {id:'gold', text:'gold',cn:'金',   rarity:3, shape:'gold'},
+          {id:'star', text:'star',cn:'星',   rarity:2, shape:'star'},
+        ],
+        recipes: [
+          {parts:['sun','fish'],  word:'sunfish', cn:'翻车鱼', emoji:'🐠'},
+          {parts:['cat','fish'],  word:'catfish', cn:'鲶鱼',   emoji:'🐱'},
+          {parts:['gold','fish'], word:'goldfish',cn:'金鱼',   emoji:'🐟'},
+          {parts:['star','fish'], word:'starfish',cn:'海星',   emoji:'⭐'},
+        ]
+      },
+      { blocks: [
+          {id:'fish', text:'fish', cn:'鱼',  rarity:1, shape:'fish'},
+          {id:'star', text:'star', cn:'星',  rarity:2, shape:'star'},
+          {id:'sun',  text:'sun',  cn:'太阳',rarity:2, shape:'sun'},
+          {id:'gold', text:'gold', cn:'金',  rarity:3, shape:'gold'},
+          {id:'cat',  text:'cat',  cn:'猫',  rarity:2, shape:'pet'},
+          {id:'jelly',text:'jelly',cn:'果冻',rarity:3, shape:'jelly'},
+          {id:'er',   text:'er',   cn:'…者', rarity:2, shape:'gold', type:'suffix'},
+          {id:'ing',  text:'ing',  cn:'…ing',rarity:2, shape:'gold', type:'suffix'},
+          {id:'man',  text:'man',  cn:'男人',rarity:2, shape:'man'},
+          {id:'bowl', text:'bowl', cn:'碗',  rarity:3, shape:'cup'},
+        ],
+        recipes: [
+          {parts:['star','fish'],  word:'starfish', cn:'海星',   emoji:'⭐'},
+          {parts:['sun','fish'],   word:'sunfish',  cn:'翻车鱼', emoji:'🐠'},
+          {parts:['gold','fish'],  word:'goldfish', cn:'金鱼',   emoji:'🐟'},
+          {parts:['cat','fish'],   word:'catfish',  cn:'鲶鱼',   emoji:'🐱'},
+          {parts:['jelly','fish'], word:'jellyfish',cn:'水母',   emoji:'🪼'},
+          {parts:['fish','er'],    word:'fisher',   cn:'渔夫',   emoji:'🎣'},
+          {parts:['fish','ing'],   word:'fishing',  cn:'钓鱼',   emoji:'🎣'},
+          {parts:['fish','man'],   word:'fishman',  cn:'卖鱼人', emoji:'🐟'},
+          {parts:['fish','bowl'],  word:'fishbowl', cn:'鱼缸',   emoji:'🐠'},
+        ]
+      },
+      { blocks: [
+          {id:'fish',  text:'fish',  cn:'鱼', rarity:1, shape:'fish'},
+          {id:'over',  text:'over',  cn:'超', rarity:3, shape:'arc', type:'prefix'},
+          {id:'er',    text:'er',    cn:'…者',rarity:2, shape:'gold', type:'suffix'},
+          {id:'y',     text:'y',     cn:'…的',rarity:2, shape:'gold', type:'suffix'},
+          {id:'ed',    text:'ed',    cn:'…过',rarity:3, shape:'gold', type:'suffix'},
+          {id:'hook',  text:'hook',  cn:'钩', rarity:3, shape:'fish'},
+          {id:'tail',  text:'tail',  cn:'尾', rarity:3, shape:'fish'},
+          {id:'net',   text:'net',   cn:'网', rarity:3, shape:'box'},
+          {id:'pond',  text:'pond',  cn:'池塘',rarity:3, shape:'drop'},
+        ],
+        recipes: [
+          {parts:['over','fish'], word:'overfish', cn:'过度捕捞',emoji:'🚫'},
+          {parts:['fish','y'],    word:'fishy',    cn:'可疑的', emoji:'🤔'},
+          {parts:['fish','ed'],   word:'fished',   cn:'钓过',   emoji:'✅'},
+          {parts:['fish','hook'], word:'fishhook', cn:'鱼钩',   emoji:'🎣'},
+          {parts:['fish','tail'], word:'fishtail', cn:'鱼尾',   emoji:'🐟'},
+          {parts:['fish','net'],  word:'fishnet',  cn:'渔网',   emoji:'🕸️'},
+          {parts:['fish','pond'], word:'fishpond', cn:'鱼塘',   emoji:'🐠'},
+        ]
+      },
+      { blocks: [
+          {id:'fish',    text:'fish',  cn:'鱼', rarity:1, shape:'fish'},
+          {id:'ichthyo', text:'ichthyo',cn:'鱼(希腊)',rarity:6, shape:'jelly', type:'prefix'},
+          {id:'pisci',   text:'pisci', cn:'鱼(拉丁)',rarity:6, shape:'jelly', type:'prefix'},
+          {id:'logy',    text:'logy',  cn:'学问',rarity:5, shape:'jelly', type:'suffix'},
+          {id:'vore',    text:'vore',  cn:'食…者',rarity:5, shape:'gold', type:'suffix'},
+          {id:'monger',  text:'monger',cn:'贩子', rarity:5, shape:'man', type:'suffix'},
+          {id:'eye',     text:'eye',   cn:'眼',   rarity:3, shape:'ball'},
+        ],
+        recipes: [
+          {parts:['ichthyo','logy'],word:'ichthyology',cn:'鱼类学', emoji:'🐠'},
+          {parts:['pisci','vore'],  word:'piscivore',  cn:'食鱼动物',emoji:'🦅'},
+          {parts:['fish','monger'], word:'fishmonger', cn:'鱼贩',   emoji:'🐟'},
+          {parts:['fish','eye'],    word:'fisheye',    cn:'鱼眼镜头',emoji:'📷'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 6) FIRE 岛 🔥 ==============
+  { id:'fire', name:'火焰岛', emoji:'🔥', color:'#ff7043',
+    layers: [
+      { blocks: [
+          {id:'fire',  text:'fire', cn:'火',   rarity:1, shape:'fire'},
+          {id:'house', text:'house',cn:'房子', rarity:2, shape:'house'},
+          {id:'fly',   text:'fly',  cn:'飞',   rarity:2, shape:'wing'},
+          {id:'man',   text:'man',  cn:'男人', rarity:2, shape:'man'},
+          {id:'pit',   text:'pit',  cn:'坑',   rarity:2, shape:'box'},
+        ],
+        recipes: [
+          {parts:['fire','house'], word:'firehouse', cn:'消防站',emoji:'🚒'},
+          {parts:['fire','fly'],   word:'firefly',   cn:'萤火虫',emoji:'✨'},
+          {parts:['fire','man'],   word:'fireman',   cn:'消防员',emoji:'👨‍🚒'},
+          {parts:['fire','pit'],   word:'firepit',   cn:'火坑',  emoji:'🔥'},
+        ]
+      },
+      { blocks: [
+          {id:'fire',  text:'fire', cn:'火',   rarity:1, shape:'fire'},
+          {id:'house', text:'house',cn:'房子', rarity:2, shape:'house'},
+          {id:'fly',   text:'fly',  cn:'飞',   rarity:2, shape:'wing'},
+          {id:'man',   text:'man',  cn:'男人', rarity:2, shape:'man'},
+          {id:'works', text:'works',cn:'作品', rarity:3, shape:'star'},
+          {id:'place', text:'place',cn:'位置', rarity:3, shape:'box'},
+          {id:'wood',  text:'wood', cn:'木头', rarity:3, shape:'box'},
+          {id:'arm',   text:'arm',  cn:'臂',   rarity:3, shape:'fish'},
+        ],
+        recipes: [
+          {parts:['fire','house'], word:'firehouse', cn:'消防站', emoji:'🚒'},
+          {parts:['fire','fly'],   word:'firefly',   cn:'萤火虫', emoji:'✨'},
+          {parts:['fire','man'],   word:'fireman',   cn:'消防员', emoji:'👨‍🚒'},
+          {parts:['fire','works'], word:'fireworks', cn:'烟花',   emoji:'🎆'},
+          {parts:['fire','place'], word:'fireplace', cn:'壁炉',   emoji:'🔥'},
+          {parts:['fire','wood'],  word:'firewood',  cn:'柴火',   emoji:'🪵'},
+          {parts:['fire','arm'],   word:'firearm',   cn:'枪',     emoji:'🔫'},
+        ]
+      },
+      { blocks: [
+          {id:'fire',  text:'fire', cn:'火',   rarity:1, shape:'fire'},
+          {id:'on',    text:'on',   cn:'上',   rarity:2, shape:'arc', type:'prefix'},
+          {id:'er',    text:'er',   cn:'…者',  rarity:2, shape:'gold', type:'suffix'},
+          {id:'y',     text:'y',    cn:'…的',  rarity:2, shape:'gold', type:'suffix'},
+          {id:'proof', text:'proof',cn:'防…',  rarity:3, shape:'box'},
+          {id:'cracker',text:'cracker',cn:'爆竹',rarity:4, shape:'star'},
+          {id:'ball',  text:'ball', cn:'球',   rarity:2, shape:'ball'},
+          {id:'truck', text:'truck',cn:'卡车', rarity:3, shape:'box'},
+          {id:'side',  text:'side', cn:'边',   rarity:3, shape:'box'},
+        ],
+        recipes: [
+          {parts:['on','fire'],     word:'onfire',    cn:'着火',   emoji:'🔥'},
+          {parts:['fire','er'],     word:'firer',     cn:'点火者', emoji:'🧨'},
+          {parts:['fire','side'],   word:'fireside',  cn:'炉边',   emoji:'🔥'},
+          {parts:['fire','proof'],  word:'fireproof', cn:'防火',   emoji:'🛡️'},
+          {parts:['fire','cracker'],word:'firecracker',cn:'爆竹',  emoji:'🧨'},
+          {parts:['fire','ball'],   word:'fireball',  cn:'火球',   emoji:'🔥'},
+          {parts:['fire','truck'],  word:'firetruck', cn:'消防车', emoji:'🚒'},
+        ]
+      },
+      { blocks: [
+          {id:'fire',  text:'fire',  cn:'火',     rarity:1, shape:'fire'},
+          {id:'pyro',  text:'pyro',  cn:'火(希腊)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'igni',  text:'igni',  cn:'点燃(拉丁)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'maniac',text:'maniac',cn:'狂热者', rarity:6, shape:'man', type:'suffix'},
+          {id:'tion',  text:'tion',  cn:'…名词',  rarity:5, shape:'gold', type:'suffix'},
+          {id:'technic',text:'technic',cn:'技术',  rarity:5, shape:'star', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['pyro','maniac'], word:'pyromaniac',cn:'纵火狂',  emoji:'🔥'},
+          {parts:['pyro','technic'],word:'pyrotechnic',cn:'烟火技术',emoji:'🎆'},
+          {parts:['igni','tion'],   word:'ignition',  cn:'点火',    emoji:'🔥'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 7) BODY 岛 👁️ ==============
+  { id:'body', name:'身体岛', emoji:'👁️', color:'#b06ce8',
+    layers: [
+      { blocks: [
+          {id:'eye',    text:'eye',  cn:'眼',  rarity:1, shape:'ball'},
+          {id:'foot',   text:'foot', cn:'脚',  rarity:2, shape:'fish'},
+          {id:'hand',   text:'hand', cn:'手',  rarity:2, shape:'fish'},
+          {id:'ball',   text:'ball', cn:'球',  rarity:2, shape:'ball'},
+          {id:'tooth',  text:'tooth',cn:'牙',  rarity:2, shape:'tooth'},
+          {id:'sight',  text:'sight',cn:'视力',rarity:3, shape:'ball'},
+        ],
+        recipes: [
+          {parts:['eye','ball'],   word:'eyeball',  cn:'眼球',  emoji:'👁️'},
+          {parts:['foot','ball'],  word:'football', cn:'足球',  emoji:'⚽'},
+          {parts:['hand','ball'],  word:'handball', cn:'手球',  emoji:'🏐'},
+          {parts:['eye','sight'],  word:'eyesight', cn:'视力',    emoji:'👀'},
+        ]
+      },
+      { blocks: [
+          {id:'eye',    text:'eye',   cn:'眼',  rarity:1, shape:'ball'},
+          {id:'foot',   text:'foot',  cn:'脚',  rarity:2, shape:'fish'},
+          {id:'hand',   text:'hand',  cn:'手',  rarity:2, shape:'fish'},
+          {id:'tooth',  text:'tooth', cn:'牙',  rarity:2, shape:'tooth'},
+          {id:'ball',   text:'ball',  cn:'球',  rarity:2, shape:'ball'},
+          {id:'brow',   text:'brow',  cn:'眉',  rarity:3, shape:'flower'},
+          {id:'print',  text:'print', cn:'印记',rarity:3, shape:'box'},
+          {id:'shake',  text:'shake', cn:'摇',  rarity:3, shape:'star'},
+          {id:'brush',  text:'brush', cn:'刷',  rarity:2, shape:'brush'},
+          {id:'ache',   text:'ache',  cn:'疼',  rarity:4, shape:'star'},
+        ],
+        recipes: [
+          {parts:['eye','ball'],    word:'eyeball',   cn:'眼球',  emoji:'👁️'},
+          {parts:['eye','brow'],    word:'eyebrow',   cn:'眉毛',  emoji:'🤨'},
+          {parts:['foot','ball'],   word:'football',  cn:'足球',  emoji:'⚽'},
+          {parts:['foot','print'],  word:'footprint', cn:'脚印',  emoji:'👣'},
+          {parts:['hand','shake'],  word:'handshake', cn:'握手',  emoji:'🤝'},
+          {parts:['hand','ball'],   word:'handball',  cn:'手球',  emoji:'🏐'},
+          {parts:['tooth','brush'], word:'toothbrush',cn:'牙刷',  emoji:'🪥'},
+          {parts:['tooth','ache'],  word:'toothache', cn:'牙疼',  emoji:'😖'},
+        ]
+      },
+      { blocks: [
+          {id:'eye',    text:'eye',   cn:'眼',  rarity:1, shape:'ball'},
+          {id:'hand',   text:'hand',  cn:'手',  rarity:2, shape:'fish'},
+          {id:'foot',   text:'foot',  cn:'脚',  rarity:2, shape:'fish'},
+          {id:'ear',    text:'ear',   cn:'耳',  rarity:2, shape:'flower'},
+          {id:'er',     text:'er',    cn:'…者', rarity:2, shape:'gold', type:'suffix'},
+          {id:'y',      text:'y',     cn:'…的', rarity:2, shape:'gold', type:'suffix'},
+          {id:'less',   text:'less',  cn:'无…', rarity:3, shape:'gold', type:'suffix'},
+          {id:'ful',    text:'ful',   cn:'充满…',rarity:3, shape:'gold', type:'suffix'},
+          {id:'made',   text:'made',  cn:'制造',rarity:3, shape:'gold', type:'suffix'},
+          {id:'ring',   text:'ring',  cn:'环',  rarity:3, shape:'ball'},
+        ],
+        recipes: [
+          {parts:['hand','er'],    word:'hander',   cn:'传递者', emoji:'🤲'},
+          {parts:['hand','y'],     word:'handy',    cn:'方便的', emoji:'✋'},
+          {parts:['hand','less'],  word:'handless', cn:'无手的', emoji:'🤷'},
+          {parts:['hand','ful'],   word:'handful',  cn:'一把',   emoji:'✋'},
+          {parts:['hand','made'],  word:'handmade', cn:'手工的', emoji:'🧶'},
+          {parts:['ear','ring'],   word:'earring',  cn:'耳环',   emoji:'💎'},
+          {parts:['ear','ful'],    word:'earful',   cn:'数落',   emoji:'👂'},
+          {parts:['eye','less'],   word:'eyeless',  cn:'无眼的', emoji:'😶'},
+        ]
+      },
+      { blocks: [
+          {id:'eye',    text:'eye',    cn:'眼',  rarity:1, shape:'ball'},
+          {id:'bio',    text:'bio',    cn:'生命',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'opt',    text:'opt',    cn:'眼(希腊)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'dent',   text:'dent',   cn:'牙(拉丁)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'ic',     text:'ic',     cn:'…的',rarity:4, shape:'gold', type:'suffix'},
+          {id:'al',     text:'al',     cn:'…的',rarity:4, shape:'gold', type:'suffix'},
+          {id:'ist',    text:'ist',    cn:'…家',rarity:4, shape:'gold', type:'suffix'},
+          {id:'logy',   text:'logy',   cn:'学问',rarity:5, shape:'jelly', type:'suffix'},
+          {id:'metric', text:'metric', cn:'测量的',rarity:6,shape:'gold', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['bio','logy'],     word:'biology',     cn:'生物学', emoji:'🧬'},
+          {parts:['bio','metric'],   word:'biometric',   cn:'生物识别',emoji:'👁️'},
+          {parts:['opt','ic'],       word:'optic',       cn:'光学的', emoji:'👁️'},
+          {parts:['dent','ist'],     word:'dentist',     cn:'牙医',   emoji:'🦷'},
+          {parts:['dent','al'],      word:'dental',      cn:'牙的',   emoji:'🪥'},
+        ]
+      },
+    ]
+  },
+
+  // ============== 8) SKY 岛 🌙 ==============
+  { id:'sky', name:'天空岛', emoji:'🌙', color:'#5a8cff',
+    layers: [
+      { blocks: [
+          {id:'moon',  text:'moon', cn:'月',   rarity:1, shape:'moon'},
+          {id:'star',  text:'star', cn:'星',   rarity:1, shape:'star'},
+          {id:'light', text:'light',cn:'光',   rarity:2, shape:'light'},
+          {id:'fish',  text:'fish', cn:'鱼',   rarity:2, shape:'fish'},
+          {id:'sky',   text:'sky',  cn:'天空', rarity:2, shape:'jelly'},
+        ],
+        recipes: [
+          {parts:['moon','light'], word:'moonlight', cn:'月光', emoji:'🌙'},
+          {parts:['star','light'], word:'starlight', cn:'星光', emoji:'⭐'},
+          {parts:['star','fish'],  word:'starfish',  cn:'海星', emoji:'🌟'},
+          {parts:['sky','light'],  word:'skylight',  cn:'天窗', emoji:'🪟'},
+        ]
+      },
+      { blocks: [
+          {id:'moon',   text:'moon', cn:'月',   rarity:1, shape:'moon'},
+          {id:'star',   text:'star', cn:'星',   rarity:1, shape:'star'},
+          {id:'sky',    text:'sky',  cn:'天空', rarity:2, shape:'jelly'},
+          {id:'light',  text:'light',cn:'光',   rarity:2, shape:'light'},
+          {id:'fish',   text:'fish', cn:'鱼',   rarity:2, shape:'fish'},
+          {id:'dust',   text:'dust', cn:'尘',   rarity:3, shape:'star'},
+          {id:'walk',   text:'walk', cn:'走',   rarity:3, shape:'man'},
+          {id:'line',   text:'line', cn:'线',   rarity:3, shape:'fish'},
+          {id:'shine',  text:'shine',cn:'闪耀', rarity:3, shape:'star'},
+          {id:'rise',   text:'rise', cn:'升',   rarity:4, shape:'arc'},
+        ],
+        recipes: [
+          {parts:['moon','light'], word:'moonlight', cn:'月光',   emoji:'🌙'},
+          {parts:['moon','walk'],  word:'moonwalk',  cn:'月球漫步',emoji:'🚶'},
+          {parts:['moon','shine'], word:'moonshine', cn:'月光',   emoji:'🌝'},
+          {parts:['moon','rise'],  word:'moonrise',  cn:'月升',   emoji:'🌙'},
+          {parts:['star','light'], word:'starlight', cn:'星光',   emoji:'⭐'},
+          {parts:['star','dust'],  word:'stardust',  cn:'星尘',   emoji:'✨'},
+          {parts:['star','fish'],  word:'starfish',  cn:'海星',   emoji:'🌟'},
+          {parts:['sky','line'],   word:'skyline',   cn:'天际线', emoji:'🏙️'},
+        ]
+      },
+      { blocks: [
+          {id:'moon',   text:'moon', cn:'月',   rarity:1, shape:'moon'},
+          {id:'star',   text:'star', cn:'星',   rarity:2, shape:'star'},
+          {id:'sky',    text:'sky',  cn:'天空', rarity:2, shape:'jelly'},
+          {id:'er',     text:'er',   cn:'…者',  rarity:2, shape:'gold', type:'suffix'},
+          {id:'y',      text:'y',    cn:'…的',  rarity:2, shape:'gold', type:'suffix'},
+          {id:'less',   text:'less', cn:'无…',  rarity:3, shape:'gold', type:'suffix'},
+          {id:'scraper',text:'scraper',cn:'刮的人',rarity:4, shape:'man', type:'suffix'},
+          {id:'gaze',   text:'gaze', cn:'凝视', rarity:4, shape:'star'},
+          {id:'fall',   text:'fall', cn:'落',   rarity:3, shape:'flower'},
+          {id:'lark',   text:'lark', cn:'云雀', rarity:4, shape:'wing'},
+        ],
+        recipes: [
+          {parts:['star','y'],       word:'starry',     cn:'多星的', emoji:'✨'},
+          {parts:['star','less'],    word:'starless',   cn:'无星的', emoji:'🌑'},
+          {parts:['star','gaze'],    word:'stargaze',   cn:'观星',   emoji:'🔭'},
+          {parts:['star','fall'],    word:'starfall',   cn:'流星',   emoji:'🌠'},
+          {parts:['sky','lark'],     word:'skylark',    cn:'云雀',   emoji:'🐦'},
+          {parts:['sky','scraper'],  word:'skyscraper', cn:'摩天楼', emoji:'🏙️'},
+          {parts:['moon','y'],       word:'moony',      cn:'恍惚的', emoji:'🌝'},
+          {parts:['moon','less'],    word:'moonless',   cn:'无月的', emoji:'🌑'},
+        ]
+      },
+      { blocks: [
+          {id:'star',   text:'star',  cn:'星',   rarity:2, shape:'star'},
+          {id:'astro',  text:'astro', cn:'星(希腊)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'luna',   text:'luna',  cn:'月(拉丁)',rarity:5, shape:'jelly', type:'prefix'},
+          {id:'naut',   text:'naut',  cn:'航行者',  rarity:5, shape:'man', type:'suffix'},
+          {id:'logy',   text:'logy',  cn:'学问',    rarity:5, shape:'jelly', type:'suffix'},
+          {id:'nomy',   text:'nomy',  cn:'规律',    rarity:6, shape:'gold', type:'suffix'},
+          {id:'tic',    text:'tic',   cn:'…的',     rarity:5, shape:'gold', type:'suffix'},
+          {id:'r',      text:'r',     cn:'者',      rarity:4, shape:'gold', type:'suffix'},
+        ],
+        recipes: [
+          {parts:['astro','naut'], word:'astronaut',cn:'宇航员',emoji:'🧑‍🚀'},
+          {parts:['astro','logy'], word:'astrology',cn:'占星术',emoji:'🔮'},
+          {parts:['astro','nomy'], word:'astronomy',cn:'天文学',emoji:'🔭'},
+          {parts:['luna','tic'],   word:'lunatic',  cn:'疯子',  emoji:'🌙'},
+          {parts:['luna','r'],     word:'lunar',    cn:'月球的',emoji:'🌕'},
+        ]
+      },
+    ]
+  },
+];
+
+// derived flat lists for compatibility — flatten across all islands and layers
+const BLOCKS = [];
+const RECIPES = [];
+const _blockMap = {};
+ISLANDS.forEach(isle => {
+  isle.layers.forEach((layer, depth) => {
+    layer.blocks.forEach(b => {
+      if (!_blockMap[b.id]) {
+        _blockMap[b.id] = { ...b, island: isle.id };
+        BLOCKS.push(_blockMap[b.id]);
+      }
+    });
+    layer.recipes.forEach(r => {
+      RECIPES.push({ ...r, island: isle.id, depth: depth, cat: isle.id });
+    });
+  });
+});
+
+
+
+const RARITY_NAMES = { 1:'⚪ 基础 Common', 2:'🟢 常见 Uncommon', 3:'🔵 稀有 Rare', 4:'🟣 史诗 Epic', 5:'🟡 传说 Legendary', 6:'🔴 红鱼 Mythic', 7:'🩵 秘密 Secret' };
+// HIGHER secret rates per user request: secrets should show up multiple times a session
+const RARITY_WEIGHTS = { 1:32, 2:28, 3:18, 4:11, 5:7, 6:5, 7:3 };
+
+const CATS = [{ id:'all', name:'全部' }, ...ISLANDS.map(i=>({ id:i.id, name:`${i.emoji} ${i.name}` }))];
+
+// ============ ROD LEVELS ============
+// unlock by number of words discovered in the Dex.
+// catchRadius = how close the hook must land (bigger = easier aim).
+// rareBoost = multiplier added to rarity 4/5 spawn weights.
+const RODS = [
+  { lv:1, name:'木竿',   wordsNeeded:0,  catchRadius:70,  rareBoost:1,   color:'#b07a3c', tip:'🪵 新手木竿，能钓到游近的鱼' },
+  { lv:2, name:'竹竿',   wordsNeeded:4,  catchRadius:85,  rareBoost:1.4, color:'#8aa84a', tip:'🎋 竹竿更准，稀有鱼也多了' },
+  { lv:3, name:'铁竿',   wordsNeeded:9,  catchRadius:100, rareBoost:1.9, color:'#8a93a3', tip:'⚙️ 铁竿很准，常遇到秘密鱼' },
+  { lv:4, name:'黄金竿', wordsNeeded:16, catchRadius:120, rareBoost:2.6, color:'#f5c542', tip:'🥇 黄金竿，传说鱼频频上钩！' },
+  { lv:5, name:'彩虹竿', wordsNeeded:25, catchRadius:145, rareBoost:3.4, color:'#7af0ff', tip:'🌈 传说级彩虹竿，无所不钓！' },
+];
+
+const RARITY_NAMES2 = RARITY_NAMES;
+// HIGHER secret rates; rod level multiplies rarity 4/5 weights
+function rarityWeight(rarity){
+  const w = RARITY_WEIGHTS[rarity] || 1;
+  if (rarity >= 4) return w * (state.rod ? state.rod.rareBoost : 1);
+  return w;
+}
+
+// ============ STATE ============
+let state = {
+  bucket: [], selected: [], dex: new Set(), pond: [],
+  isCasting: false, isReeling: false, dexFilter: 'all',
+  rod: null, rodLv: 1, totalCaught: 0, islandIdx: 0, depthIdx: 0,
+};
+
+// ============ UTILS ============
+function weightedPick(items) {
+  const total = items.reduce((s,it)=> s + rarityWeight(it.rarity), 0);
+  let r = Math.random() * total;
+  for (const it of items) { r -= rarityWeight(it.rarity); if (r <= 0) return it; }
+  return items[0];
+}
+let _voice = null;
+function loadVoice(){
+  try {
+    const vs = speechSynthesis.getVoices();
+    if (!vs.length) return false;
+    _voice = vs.find(v=>/en[-_]US/i.test(v.lang) && /samantha|google|female|natural|zira|aria/i.test(v.name))
+          || vs.find(v=>/en[-_]US/i.test(v.lang))
+          || vs.find(v=>/^en/i.test(v.lang)) || vs[0];
+    return true;
+  } catch(e){ return false; }
+}
+function primeVoices(){
+  try {
+    if (!('speechSynthesis' in window)) return;
+    loadVoice();
+    speechSynthesis.onvoiceschanged = loadVoice;
+  } catch(e){}
+}
+function speak(text){
+  try {
+    if (!('speechSynthesis' in window)) return;
+    if (!_voice) loadVoice();
+    // some mobile browsers pause synthesis when idle — wake it up
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1.12; u.volume = 1;
+    if (_voice) u.voice = _voice;
+    // tiny delay lets cancel() settle so the new utterance isn't swallowed
+    setTimeout(()=>{ try{ speechSynthesis.resume(); speechSynthesis.speak(u); }catch(e){} }, 30);
+  } catch(e){}
+}
+function speakTest(){
+  // kick the audio engine alive in this user gesture
+  try { const c=actx(); if(c.state!=='running'&&c.resume) c.resume(); } catch(e){}
+  // play a clearly audible chime so user can confirm sound output works at all
+  try {
+    const ctx=actx(), now=ctx.currentTime;
+    [523,659,784].forEach((f,i)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type='triangle'; o.frequency.value=f;
+      g.gain.setValueAtTime(0, now+i*0.12);
+      g.gain.linearRampToValueAtTime(0.25, now+i*0.12+0.04);
+      g.gain.linearRampToValueAtTime(0, now+i*0.12+0.4);
+      o.connect(g); g.connect(ctx.destination); o.start(now+i*0.12); o.stop(now+i*0.12+0.45);
+    });
+  } catch(e){}
+  loadVoice();
+  speak('hello');
+  // also make sure background music is running
+  if (!musicOn) startMusic();
+}
+let audioCtx;
+function actx(){ audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+
+// a single tone with attack/decay envelope
+function tone(freq, t0, dur, {type='sine', vol=0.12, glideTo=null, attack=0.005}={}) {
+  try {
+    const ctx = actx(); const now = ctx.currentTime + t0;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, now);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, now + dur);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(vol, now + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(now); o.stop(now + dur + 0.02);
+  } catch(e){}
+}
+// filtered noise burst — used for water splashes / plops
+function noise(t0, dur, {vol=0.18, filterFreq=1200, filterType='lowpass', sweepTo=null}={}) {
+  try {
+    const ctx = actx(); const now = ctx.currentTime + t0;
+    const n = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i=0;i<n;i++) data[i] = (Math.random()*2-1) * (1 - i/n); // fade out
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const flt = ctx.createBiquadFilter(); flt.type = filterType;
+    flt.frequency.setValueAtTime(filterFreq, now);
+    if (sweepTo) flt.frequency.exponentialRampToValueAtTime(sweepTo, now+dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now+dur);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+    src.start(now); src.stop(now+dur);
+  } catch(e){}
+}
+
+// whoosh of the line flying out, then a plop in the water
+function sfxCast(){
+  tone(700, 0, 0.25, {type:'sine', vol:0.06, glideTo:300});   // whoosh down
+  noise(0.22, 0.18, {vol:0.16, filterFreq:2000, sweepTo:400}); // plop
+  tone(180, 0.24, 0.18, {type:'sine', vol:0.1, glideTo:120});  // bloop body
+}
+// fish nibbles — a quick bubbly double plip
+function sfxBite(){
+  tone(900, 0, 0.06, {type:'triangle', vol:0.08, glideTo:1200});
+  noise(0.02, 0.05, {vol:0.08, filterFreq:3000});
+}
+// each reel tug — short rubbery "boing" that rises as you progress
+function sfxTug(progress){
+  const base = 220 + progress*260;            // pitch climbs toward the catch
+  tone(base, 0, 0.09, {type:'square', vol:0.07, glideTo:base*1.4});
+  noise(0, 0.04, {vol:0.05, filterFreq:1500});
+}
+// splash + happy pop when the fish breaks the surface
+function sfxCatch(){
+  noise(0, 0.22, {vol:0.2, filterFreq:2500, sweepTo:600});     // big splash
+  tone(523, 0.1, 0.12, {type:'triangle', vol:0.12});
+  tone(784, 0.2, 0.14, {type:'triangle', vol:0.12});
+  tone(1047,0.3, 0.2,  {type:'sine', vol:0.1});
+}
+// rare/legendary — splash + shimmering ascending arpeggio
+function sfxRare(){
+  noise(0, 0.25, {vol:0.2, filterFreq:3000, sweepTo:800});
+  [523,659,784,1047,1319,1568].forEach((f,i)=> tone(f, 0.08+i*0.07, 0.18, {type:'triangle', vol:0.1}));
+  [1319,1568].forEach((f,i)=> tone(f, 0.5+i*0.05, 0.4, {type:'sine', vol:0.07})); // sparkle tail
+}
+// word successfully cooked — warm major chord ding
+function sfxWin(){
+  [523,659,784].forEach(f=> tone(f, 0, 0.5, {type:'triangle', vol:0.09}));
+  tone(1047, 0.12, 0.5, {type:'sine', vol:0.09});
+  tone(1568, 0.24, 0.4, {type:'sine', vol:0.06});
+}
+// silly "boing" — playful, not scary; a comedic downward wobble
+function sfxFail(){
+  tone(520, 0,   0.16, {type:'triangle', vol:0.12, glideTo:300});
+  tone(300, 0.14,0.16, {type:'triangle', vol:0.12, glideTo:440});  // boing back up
+  tone(440, 0.28,0.18, {type:'sine',     vol:0.10, glideTo:260});  // wobble down
+}
+
+// ============ BACKGROUND MUSIC — happy bouncy island tune ============
+let musicOn = false, musicGain = null, schedTimer = null;
+let nextNoteTime = 0, melodyIdx = 0;
+const C4=261.63,D4=293.66,E4=329.63,F4=349.23,G4=392.00,A4=440.00,B4=493.88,C5=523.25,D5=587.33,E5=659.25,G5=783.99;
+// bouncy major-key kid melody (C major)
+const MELODY = [
+  [C5,1],[E5,1],[G5,1],[E5,1], [C5,1],[D5,1],[E5,2],
+  [G5,1],[E5,1],[C5,1],[D5,1], [E5,1],[D5,1],[C5,2],
+  [E5,1],[G5,1],[E5,1],[C5,1], [D5,1],[E5,1],[D5,1],[C5,1],
+  [C5,1],[D5,1],[E5,1],[G5,1], [E5,1],[C5,1],[C5,2],
+];
+const BASS_PATTERN = [C4, G4, F4, C4, C4, F4, G4, C4];
+function mNote(freq, startAt, dur, vol, type){
+  if (!musicGain) return;
+  try {
+    const ctx = actx();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type||'sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0, startAt);
+    g.gain.linearRampToValueAtTime(vol, startAt+0.02);
+    g.gain.linearRampToValueAtTime(vol*0.8, startAt+dur*0.4);
+    g.gain.linearRampToValueAtTime(0, startAt+dur);
+    o.connect(g); g.connect(musicGain);
+    o.start(startAt); o.stop(startAt+dur+0.05);
+  } catch(e){}
+}
+function mPluck(freq, startAt){
+  if (!musicGain) return;
+  try {
+    const ctx = actx();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='triangle'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0, startAt);
+    g.gain.linearRampToValueAtTime(0.13, startAt+0.01);
+    g.gain.linearRampToValueAtTime(0, startAt+0.22);
+    o.connect(g); g.connect(musicGain);
+    o.start(startAt); o.stop(startAt+0.24);
+  } catch(e){}
+}
+function scheduler(){
+  if (!musicOn) return;
+  const ctx = actx();
+  const beat = 0.28;
+  while (nextNoteTime < ctx.currentTime + 0.3){
+    const [freq, beats] = MELODY[melodyIdx % MELODY.length];
+    const dur = beat*beats;
+    mNote(freq, nextNoteTime, dur*0.85, 0.18, 'triangle');
+    const bassNote = BASS_PATTERN[Math.floor(melodyIdx/2) % BASS_PATTERN.length];
+    mPluck(bassNote, nextNoteTime);
+    if (beats >= 2) mPluck(bassNote*1.5, nextNoteTime + beat);
+    nextNoteTime += dur;
+    melodyIdx++;
+  }
+  schedTimer = setTimeout(scheduler, 80);
+}
+function startMusic(){
+  try {
+    const ctx = actx();
+    if (!musicGain){ musicGain = ctx.createGain(); musicGain.gain.value = 1.0; musicGain.connect(ctx.destination); }
+    musicOn = true; melodyIdx = 0;
+    const begin = ()=>{ nextNoteTime = ctx.currentTime + 0.08; waveNextTime = ctx.currentTime + 0.5; scheduler(); };
+    if (ctx.state !== 'running' && ctx.resume){ ctx.resume().then(begin).catch(begin); }
+    else begin();
+    document.getElementById('musicBtn').textContent = '🎵';
+    document.getElementById('musicBtn').style.opacity = '1';
+  } catch(e){}
+}
+function stopMusic(){
+  musicOn = false; clearTimeout(schedTimer);
+  document.getElementById('musicBtn').textContent = '🔇';
+  document.getElementById('musicBtn').style.opacity = '0.5';
+}
+function toggleMusic(){ musicOn ? stopMusic() : startMusic(); }
+
+// ============ FISH SPAWN ============
+function makeFishEl(block) {
+  const el = document.createElement('div');
+  el.className = 'fish';
+  el.dataset.rarity = block.rarity;
+  el.dataset.id = block.id;
+  const [c, d] = RARITY_COLORS[block.rarity];
+  el.innerHTML = fishSVG(block.shape || block.id, c, d) + `<div class="label">${block.text}</div>`;
+  return el;
+}
+
+function currentIsland(){ return ISLANDS[state.islandIdx || 0]; }
+function currentDepth(){ return state.depthIdx || 0; }
+function currentLayer(){ return currentIsland().layers[currentDepth()]; }
+function currentPool(){
+  return currentLayer().blocks;
+}
+// find block ids in this layer that, combined with the bucket, complete a real word
+function helpfulBlockIds(pool){
+  const have = state.bucket.map(b=>b.id);
+  const poolIds = new Set(pool.map(b=>b.id));
+  const wanted = new Set();
+  const isleId = currentIsland().id;
+  const depth = currentDepth();
+  RECIPES.forEach(r=>{
+    if (r.island !== isleId || r.depth !== depth) return;
+    r.parts.forEach(p=>{
+      const rest = r.parts.slice();
+      const idx = rest.indexOf(p); rest.splice(idx,1);
+      const need = [...rest];
+      have.forEach(h=>{ const i=need.indexOf(h); if(i>=0) need.splice(i,1); });
+      if (need.length===0 && poolIds.has(p) && !have.includes(p)) wanted.add(p);
+    });
+  });
+  return [...wanted];
+}
+function spawnFish() {
+  const pond = document.getElementById('pond');
+  pond.querySelectorAll('.fish').forEach(f=>f.remove());
+  const count = 6;
+  const pool = currentPool();
+  state.pond = [];
+  const helpers = helpfulBlockIds(pool);
+  const plan = [];
+  if (helpers.length){
+    // EASIER MODE: drop in 2-3 helpful fish so kids always have a path to a word
+    plan.push(helpers[Math.floor(Math.random()*helpers.length)]);
+    if (helpers.length>1) plan.push(helpers[Math.floor(Math.random()*helpers.length)]);
+    if (helpers.length>2 && Math.random()<0.6) plan.push(helpers[Math.floor(Math.random()*helpers.length)]);
+  } else if (state.bucket.length===0){
+    // empty bucket → seed BOTH parts of a 2-piece recipe so first word is reachable
+    const isleId = currentIsland().id;
+    const depth = currentDepth();
+    const poolIds = new Set(pool.map(b=>b.id));
+    const easy = RECIPES.filter(r=> r.island===isleId && r.depth===depth && r.parts.length===2 && r.parts.every(p=>poolIds.has(p)));
+    if (easy.length){
+      const r = easy[Math.floor(Math.random()*easy.length)];
+      plan.push(...r.parts);
+      // for extra-easy mode, optionally seed a second word too
+      if (Math.random()<0.5){
+        const r2 = easy[Math.floor(Math.random()*easy.length)];
+        r2.parts.forEach(p=>{ if(!plan.includes(p)) plan.push(p); });
+      }
+    }
+  }
+  for (let i=0; i<count; i++) {
+    let block;
+    if (i < plan.length){ block = pool.find(b=>b.id===plan[i]) || weightedPick(pool); }
+    else block = weightedPick(pool);
+    const el = makeFishEl(block);
+    const flipped = Math.random() > 0.5;
+    if (flipped) el.classList.add('flipped');
+    const pondW = pond.clientWidth, pondH = pond.clientHeight;
+    const x = 30 + Math.random()*(pondW-130);
+    const y = 60 + Math.random()*(pondH-150);
+    el.style.left = x+'px'; el.style.top = y+'px';
+    pond.appendChild(el);
+    const fishObj = { el, block, x, y,
+      vx:(flipped?-1:1)*(0.25+Math.random()*0.4), vy:(Math.random()-0.5)*0.18 };
+    state.pond.push(fishObj);
+  }
+}
+// ===== ISLAND NAVIGATION =====
+const DEPTHS = [
+  { idx:0, emoji:'🌤️', name:'海面',  tint:0.18, water:'#7ecaff' },
+  { idx:1, emoji:'🪷', name:'浅海',  tint:0.30, water:'#3d85a0' },
+  { idx:2, emoji:'🌊', name:'中海',  tint:0.50, water:'#2a5670' },
+  { idx:3, emoji:'🌌', name:'深海',  tint:0.75, water:'#0e2236' },
+];
+
+function goToIsland(idx, dir){
+  if (state.isCasting || state.isReeling) { flashMsg('先把这条鱼钓完～'); return; }
+  state.islandIdx = ((idx % ISLANDS.length) + ISLANDS.length) % ISLANDS.length;
+  applyPondLook();
+  spawnFish();
+  renderIslandDots();
+  renderDepthNav();
+  // brief slide animation
+  const pond = document.getElementById('pond');
+  pond.classList.remove('slide-l','slide-r');
+  if (dir==='left')  void pond.offsetWidth, pond.classList.add('slide-r');
+  if (dir==='right') void pond.offsetWidth, pond.classList.add('slide-l');
+  save();
+}
+function goToDepth(idx, dir){
+  if (state.isCasting || state.isReeling) { flashMsg('先把这条鱼钓完～'); return; }
+  const newIdx = Math.max(0, Math.min(3, idx));
+  if (newIdx === state.depthIdx) return;
+  state.depthIdx = newIdx;
+  applyPondLook();
+  spawnFish();
+  renderDepthNav();
+  // slide animation vertical
+  const pond = document.getElementById('pond');
+  pond.classList.remove('slide-u','slide-d');
+  if (dir==='up')   void pond.offsetWidth, pond.classList.add('slide-d');
+  if (dir==='down') void pond.offsetWidth, pond.classList.add('slide-u');
+  save();
+}
+function applyPondLook(){
+  const isle = currentIsland();
+  const depth = DEPTHS[currentDepth()];
+  const label = document.getElementById('pondLabel');
+  label.innerHTML = `<span class="isle-emoji">${isle.emoji}</span><span class="depth-emoji">${depth.emoji}</span>`;
+  const pond = document.getElementById('pond');
+  // mix island color hue with depth darkness
+  pond.style.background = `linear-gradient(180deg,
+    ${isle.color}${Math.floor((1-depth.tint)*40+15).toString(16).padStart(2,'0')} 0%,
+    ${depth.water} 35%,
+    ${depth.water} 70%,
+    #061826 100%)`;
+}
+function nextIsland(){ goToIsland(state.islandIdx+1, 'right'); }
+function prevIsland(){ goToIsland(state.islandIdx-1, 'left'); }
+function renderIslandDots(){
+  const dotsEl = document.getElementById('islandDots');
+  if (!dotsEl) return;
+  dotsEl.innerHTML = ISLANDS.map((isle,i)=>
+    `<span class="iddot${i===state.islandIdx?' on':''}" data-i="${i}" title="${isle.name}">${isle.emoji}</span>`
+  ).join('');
+  // wire taps on the dots so kid can also tap to jump
+  dotsEl.querySelectorAll('.iddot').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const i = +el.dataset.i;
+      const dir = i > state.islandIdx ? 'right' : 'left';
+      goToIsland(i, dir);
+    });
+  });
+}
+function renderDepthNav(){
+  const nav = document.getElementById('depthNav');
+  if (!nav) return;
+  nav.innerHTML = DEPTHS.map((d,i)=>
+    `<button class="depth-btn${i===state.depthIdx?' on':''}" data-d="${i}" title="${d.name}">${d.emoji}</button>`
+  ).join('');
+  nav.querySelectorAll('.depth-btn').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const i = +el.dataset.d;
+      const dir = i > state.depthIdx ? 'down' : 'up';
+      goToDepth(i, dir);
+    });
+  });
+}
+
+function animateFish() {
+  const pond = document.getElementById('pond');
+  const pondW = pond.clientWidth, pondH = pond.clientHeight;
+  state.pond.forEach(f => {
+    if (state.isReeling && f === state.hookedFish) return;
+    f.x += f.vx; f.y += f.vy;
+    if (f.x < 18 || f.x > pondW-110) { f.vx *= -1; f.el.classList.toggle('flipped'); }
+    if (f.y < 50 || f.y > pondH-80) f.vy *= -1;
+    f.el.style.left = f.x+'px'; f.el.style.top = f.y+'px';
+  });
+  requestAnimationFrame(animateFish);
+}
+
+function spawnBubbles() {
+  const pond = document.getElementById('pond');
+  setInterval(()=>{
+    if (!pond) return;
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    b.style.left = (8+Math.random()*88)+'%';
+    b.style.bottom = '0';
+    b.style.animationDuration = (4+Math.random()*4)+'s';
+    pond.appendChild(b);
+    setTimeout(()=>b.remove(), 8000);
+  }, 700);
+}
+
+// ============ ROD GEOMETRY ============
+function rodTip() {
+  // rod tip in pond-pixel coords (top-right area)
+  const pond = document.getElementById('pond');
+  return { x: pond.clientWidth - 30, y: 16 };
+}
+function drawLine(tx, ty, active) {
+  const line = document.getElementById('line');
+  const pond = document.getElementById('pond');
+  line.setAttribute('viewBox', `0 0 ${pond.clientWidth} ${pond.clientHeight}`);
+  const tip = rodTip();
+  // gentle curved line (slack)
+  const midX = (tip.x+tx)/2, midY = Math.max(tip.y, ty) + 14;
+  document.getElementById('linePath').setAttribute('d',
+    `M ${tip.x} ${tip.y} Q ${midX} ${midY} ${tx} ${ty}`);
+  const dot = document.getElementById('hookDot');
+  dot.setAttribute('cx', tx); dot.setAttribute('cy', ty);
+  line.classList.toggle('active', active);
+}
+
+// ============ AIMING & CASTING ============
+function castLine() {
+  if (state.isCasting || state.isReeling) return;
+  if (state.bucket.length >= 8) { flashMsg('桶满啦，先拼一个词出来 🍳'); return; }
+  if (!state.pond.length) { flashMsg('等鱼游过来～'); return; }
+  // pick the fish nearest the rod tip (most natural to hook)
+  const tip = rodTip();
+  let target=null, bestD=Infinity;
+  state.pond.forEach(f=>{
+    const dx=(f.x+50)-tip.x, dy=(f.y+28)-tip.y, d=Math.sqrt(dx*dx+dy*dy);
+    if (d<bestD){ bestD=d; target=f; }
+  });
+  if (target) aimAt(target);
+}
+function aimAt(fish) {
+  if (state.isCasting || state.isReeling) return;
+  if (state.bucket.length >= 8) { flashMsg('桶满啦，先拼一个词出来 🍳'); return; }
+  if (!state.pond.includes(fish)) return;
+  state.isCasting = true;
+  setCastBtn('casting');
+  document.getElementById('aimHint').classList.add('hidden');
+  document.getElementById('rod').classList.add('cast');
+  sfxCast();
+
+  // remember where we aimed (the fish's position at the moment of the cast)
+  const aimX = fish.x + 50, aimY = fish.y + 28;
+  const tip = rodTip();
+
+  // animate hook flying from rod tip to aim point
+  let t = 0;
+  const flight = setInterval(()=>{
+    t += 0.08;
+    if (t >= 1) {
+      clearInterval(flight);
+      const cx = aimX, cy = aimY;
+      drawLine(cx, cy, true);
+      showSplash(cx, cy);
+      setTimeout(()=> resolveCast(aimX, aimY), 220);
+      return;
+    }
+    const cx = tip.x + (aimX-tip.x)*t;
+    const cy = tip.y + (aimY-tip.y)*t;
+    drawLine(cx, cy, true);
+  }, 16);
+}
+
+function resolveCast(aimX, aimY) {
+  // the fish has KEPT SWIMMING — check who's actually near where the hook landed now
+  const radius = state.rod.catchRadius;
+  let best=null, bestD=Infinity;
+  state.pond.forEach(f=>{
+    const dx=(f.x+50)-aimX, dy=(f.y+28)-aimY, d=Math.sqrt(dx*dx+dy*dy);
+    if (d<bestD){ bestD=d; best=f; }
+  });
+  if (best && bestD <= radius) {
+    hookFish(best, aimX, aimY);
+  } else {
+    missCast(aimX, aimY);
+  }
+}
+
+function missCast(x,y) {
+  sfxFail();
+  const pond = document.getElementById('pond');
+  const m = document.createElement('div'); m.className='miss-mark';
+  m.textContent = '扑空！'; m.style.left=(x-24)+'px'; m.style.top=(y-10)+'px';
+  pond.appendChild(m); setTimeout(()=>m.remove(),800);
+  retractLine(()=>{
+    resetCastBtn();
+    flashMsg('鱼游开了～再甩一次 🎣');
+  });
+}
+
+function retractLine(done){
+  const tip = rodTip();
+  const path = document.getElementById('linePath');
+  const dot = document.getElementById('hookDot');
+  let cx = parseFloat(dot.getAttribute('cx')), cy = parseFloat(dot.getAttribute('cy'));
+  let t=0;
+  const anim = setInterval(()=>{
+    t+=0.12;
+    if (t>=1){ clearInterval(anim); document.getElementById('line').classList.remove('active'); if(done) done(); return; }
+    const nx = cx + (tip.x-cx)*t, ny = cy + (tip.y-cy)*t;
+    drawLine(nx, ny, true);
+  }, 16);
+}
+
+function hookFish(fish, aimX, aimY) {
+  state.hookedFish = fish;
+  fish.el.classList.add('hooked');
+  sfxBite();
+  state.isCasting=false; state.isReeling=true;
+  state.reelClicks=0;
+  state.reelTarget = fish.block.rarity >= 5 ? 4 : 2;  // very kid-friendly
+  setCastBtn('reeling');
+  const zone = document.getElementById('reelZone');
+  const fillEl = document.getElementById('reelFill');
+  fillEl.classList.remove('draining');
+  document.getElementById('reelFishIcon').textContent = fish.block.emoji;
+  document.getElementById('reelFishIcon').style.left = '0%';
+  fillEl.style.width = '0%';
+  document.querySelector('.reel-hint').textContent = '使劲点下面的按钮，把它拉上来！';
+  zone.classList.add('active');
+  state.escapeTimer = setTimeout(()=>{ if(state.isReeling) escapeFish(); }, 8000);
+}
+
+function showSplash(x,y){
+  const pond = document.getElementById('pond');
+  const s = document.createElement('div'); s.className='splash';
+  s.style.left=(x-30)+'px'; s.style.top=(y-30)+'px';
+  pond.appendChild(s); setTimeout(()=>s.remove(),700);
+}
+function reelClick(){
+  if (!state.isReeling) return;
+  state.reelClicks++;
+  const pct = Math.min(100, (state.reelClicks/state.reelTarget)*100);
+  sfxTug(pct/100);
+  document.getElementById('reelFill').style.width = pct+'%';
+  document.getElementById('reelFishIcon').style.left = `calc(${pct}% - 13px)`;
+  if (state.hookedFish){
+    const f = state.hookedFish;
+    const tip = rodTip();
+    // drag fish toward the rod tip a bit each tug
+    f.x += ((tip.x-50)-f.x)*0.18; f.y += ((tip.y)-f.y)*0.18;
+    f.el.style.left=f.x+'px'; f.el.style.top=f.y+'px';
+    drawLine(f.x+50, f.y+28, true);
+  }
+  if (state.reelClicks >= state.reelTarget) catchFish();
+}
+function idleReelZone(){
+  const zone = document.getElementById('reelZone');
+  const fillEl = document.getElementById('reelFill');
+  zone.classList.remove('active');                 // dim, but stays in place
+  fillEl.classList.add('draining');                // slow smooth empty
+  fillEl.style.width = '0%';
+  document.getElementById('reelFishIcon').style.left = '0%';
+  document.querySelector('.reel-hint').textContent = '🎣 甩竿后，鱼上钩就在这里拉！';
+}
+function hideReelZone(){ idleReelZone(); }
+function escapeFish(){
+  state.isReeling=false; hideReelZone();
+  if (state.hookedFish){ state.hookedFish.el.classList.remove('hooked'); }
+  retractLine(()=>{
+    if (state.hookedFish) state.hookedFish=null;
+    resetCastBtn();
+    flashMsg('鱼跑啦！再试一次 🐟💨');
+  });
+}
+function cancelCast(){
+  state.isCasting=false; resetCastBtn();
+  document.getElementById('line').classList.remove('active');
+}
+function catchFish(){
+  clearTimeout(state.escapeTimer);
+  state.isReeling=false;
+  const btn = document.getElementById('castBtn');
+  btn.disabled = true; btn.onclick = null;
+  const fish = state.hookedFish;
+  if (!fish){ resetCastBtn(); return; }
+  // SPEAK FIRST — instant pronunciation the moment the fish is landed
+  speak(fish.block.text);
+  // visually complete the bar so it doesn't vanish mid-progress
+  document.getElementById('reelFill').style.width = '100%';
+  document.getElementById('reelFishIcon').style.left = 'calc(100% - 13px)';
+  fish.el.remove();
+  state.pond = state.pond.filter(f=>f!==fish);
+  state.hookedFish=null;
+  state.totalCaught++;
+  save();
+  document.getElementById('line').classList.remove('active');
+  if (fish.block.rarity>=5) sfxRare(); else sfxCatch();
+  showCaught(fish.block);
+  // bar stays in place: fill to full, then slowly drain back to empty behind the popup
+  setTimeout(idleReelZone, 500);
+}
+function setCastBtn(mode){
+  const btn = document.getElementById('castBtn');
+  btn.classList.remove('reeling');
+  if (mode==='idle'){
+    btn.disabled=false;
+    btn.innerHTML='🎣 甩竿钓鱼<span class="cn">Cast your line!</span>';
+    btn.onclick = castLine;
+  } else if (mode==='casting'){
+    btn.disabled=true;
+    btn.innerHTML='🎣 甩竿中...<span class="cn">瞄准鱼儿...</span>';
+    btn.onclick = null;
+  } else if (mode==='reeling'){
+    btn.disabled=false;
+    btn.classList.add('reeling');
+    btn.innerHTML='⚡ 快点我！拉拉拉！<span class="cn">TAP TAP TAP!</span>';
+    btn.onclick = reelClick;
+  }
+}
+function resetCastBtn(){
+  setCastBtn('idle');
+  state.isCasting=false;
+  document.getElementById('rod').classList.remove('cast');
+  document.getElementById('line').classList.remove('active');
+  document.getElementById('aimHint').classList.remove('hidden');
+}
+function showCaught(block){
+  const stage = document.getElementById('caughtStage');
+  stage.innerHTML='';
+  const fe = makeFishEl(block);
+  fe.style.position='static';
+  stage.appendChild(fe);
+  // English word + Chinese meaning under the fish
+  const cnEl = document.getElementById('caughtCn');
+  cnEl.innerHTML = `<b>${block.text}</b> · ${block.cn||''}`;
+  document.getElementById('caughtMsg').textContent =
+    block.rarity>=7 ? '🩵 秘密鱼！超级稀有！🩵' :
+    block.rarity>=6 ? '🔴 红鱼！太罕见啦！🔴' :
+    block.rarity>=5 ? '🌟 传说！你太幸运啦！🌟' :
+    block.rarity>=4 ? '🟣 史诗鱼！太棒了！' : '钓到啦！';
+  const tag = document.getElementById('rarityTag');
+  tag.textContent = RARITY_NAMES[block.rarity];
+  tag.dataset.r = block.rarity;
+  document.getElementById('caughtOverlay').classList.add('show');
+  // ANTI-MISCLICK: lock the confirm button for 0.75s with a visible unlock bar
+  const cbtn = document.getElementById('caughtBtn');
+  cbtn.classList.add('locked');
+  clearTimeout(state.unlockTimer);
+  state.unlockTimer = setTimeout(()=> cbtn.classList.remove('locked'), 760);
+  if (block.rarity>=5) burstSparkles();
+  state.pendingCatch = block;
+}
+function burstSparkles(){
+  const pop = document.querySelector('#caughtOverlay .popup');
+  for (let i=0;i<10;i++){
+    const s = document.createElement('div'); s.className='sparkle';
+    s.textContent = ['✨','⭐','🌟'][i%3];
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*100+'%';
+    s.style.animationDelay = (i*0.05)+'s';
+    pop.appendChild(s); setTimeout(()=>s.remove(),1200);
+  }
+}
+function closeCaught(){
+  document.getElementById('caughtOverlay').classList.remove('show');
+  retractLine(()=> resetCastBtn());
+  if (state.pendingCatch){ addToBucket(state.pendingCatch); state.pendingCatch=null; }
+  if (state.pond.length < 4) setTimeout(spawnFish, 400);
+}
+
+// ============ BUCKET & COOK ============
+function addToBucket(block){
+  state.bucket.push({ ...block, uid: Date.now()+Math.random() });
+  renderBucket();
+}
+function renderBucket(){
+  const bucket = document.getElementById('bucket');
+  bucket.innerHTML='';
+  state.bucket.forEach(b=>{
+    const el = document.createElement('div');
+    el.className='block'; el.dataset.rarity=b.rarity; el.dataset.uid=b.uid;
+    el.dataset.type = b.type || 'root';
+    el.textContent=b.text;
+    const order = state.selected.indexOf(b.uid);
+    if (order>=0){ el.classList.add('selected');
+      el.insertAdjacentHTML('beforeend', `<div class="order-badge">${order+1}</div>`); }
+    el.onclick = ()=>toggleSelect(b.uid);
+    bucket.appendChild(el);
+  });
+  document.getElementById('cookBtn').classList.toggle('show', state.selected.length>=2);
+}
+function toggleSelect(uid){
+  const idx = state.selected.indexOf(uid);
+  if (idx>=0) state.selected.splice(idx,1);
+  else { if (state.selected.length>=3) state.selected.shift(); state.selected.push(uid); }
+  renderBucket();
+}
+function cook(){
+  if (state.selected.length<2) return;
+  const parts = state.selected.map(uid=> state.bucket.find(b=>b.uid===uid).id );
+  const recipe = RECIPES.find(r=> arraysEqual(r.parts, parts) || arraysEqual(r.parts,[...parts].reverse()) );
+  if (recipe){
+    state.bucket = state.bucket.filter(b=>!state.selected.includes(b.uid));
+    state.selected=[]; renderBucket();
+    const isNew = !state.dex.has(recipe.word);
+    state.dex.add(recipe.word); updateDexCount(); checkRodUpgrade();
+    sfxWin(); speak(recipe.word);
+    document.getElementById('madeEmoji').textContent=recipe.emoji;
+    document.getElementById('madeWord').textContent=recipe.word;
+    document.getElementById('madeCn').textContent=recipe.cn;
+    document.getElementById('madeBonus').textContent = isNew?'✨ 新单词收入图鉴！':'✓ 又造了一遍，真厉害';
+    document.getElementById('madeOverlay').classList.add('show');
+    save();
+  } else {
+    const fakeWord = parts.join('');
+    sfxFail();
+    const faces = ['🤪','😜','🙃','😝','🤓','🫠','🤭','😅'];
+    const msgs = ['哎呀，这个词不存在啦！','哈哈，这不是真单词～','咦？拼歪了！','这个词地球上没有哦！','哎哟，差一点点～'];
+    document.getElementById('goofyFace').textContent = faces[Math.floor(Math.random()*faces.length)];
+    document.getElementById('failMsg').textContent = msgs[Math.floor(Math.random()*msgs.length)];
+    document.getElementById('failWord').textContent=fakeWord;
+    document.getElementById('failOverlay').classList.add('show');
+    // NOTE: deliberately do NOT speak the wrong combo — avoid teaching a non-word
+  }
+}
+function arraysEqual(a,b){ return a.length===b.length && a.every((v,i)=>v===b[i]); }
+function closeMade(){ document.getElementById('madeOverlay').classList.remove('show'); }
+function closeFail(putBack){
+  document.getElementById('failOverlay').classList.remove('show');
+  if (!putBack){ state.bucket = state.bucket.filter(b=>!state.selected.includes(b.uid)); }
+  state.selected=[]; renderBucket();
+}
+function flashMsg(msg){
+  const m = document.createElement('div');
+  m.style.cssText='position:fixed;top:78px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 20px;border-radius:20px;font-family:Caveat,cursive;font-size:18px;z-index:300;box-shadow:2px 2px 0 var(--coral);';
+  m.textContent=msg; document.body.appendChild(m);
+  setTimeout(()=>m.remove(),2000);
+}
+
+// ============ DEX ============
+// total unique real words (some recipes appear in >1 island so RECIPES.length over-counts)
+const TOTAL_WORDS = new Set(RECIPES.map(r=>r.word)).size;
+function updateDexCount(){ document.getElementById('dex-count').textContent = state.dex.size; }
+function renderDexTabs(){
+  const tabs = document.getElementById('dexTabs'); tabs.innerHTML='';
+  CATS.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='dex-tab'+(state.dexFilter===c.id?' active':'');
+    b.textContent=c.name; b.onclick=()=>{ state.dexFilter=c.id; openDex(); };
+    tabs.appendChild(b);
+  });
+}
+function openDex(){
+  renderDexTabs();
+  const grid = document.getElementById('dexGrid'); grid.innerHTML='';
+  let list = RECIPES.filter(r=> state.dexFilter==='all' || r.cat===state.dexFilter );
+  // dedupe by word (same word in multiple islands → show once)
+  const seen = new Set();
+  list = list.filter(r=> seen.has(r.word) ? false : (seen.add(r.word), true));
+  list.forEach(r=>{
+    const owned = state.dex.has(r.word);
+    const card = document.createElement('div');
+    card.className='dex-card'+(owned?'':' locked');
+    card.innerHTML = owned
+      ? `<div class="emoji">${r.emoji}</div><div class="word">${r.word}</div><div class="cn">${r.cn}</div>`
+      : `<div class="emoji">${r.hidden?'🔒':'❓'}</div><div class="word">${r.hidden?'隐藏':'???'}</div><div class="cn">未发现</div>`;
+    if (owned) card.onclick=()=>speak(r.word);
+    grid.appendChild(card);
+  });
+  document.getElementById('dexProgress').textContent = state.dex.size;
+  document.getElementById('dexTotal').textContent = TOTAL_WORDS;
+  document.getElementById('dexCaught').textContent = state.totalCaught;
+  document.getElementById('dexRod').textContent = (state.rod ? state.rod.name : '木竿') + ' Lv.' + state.rodLv;
+  document.getElementById('dexProgFill').style.width = Math.round(state.dex.size/TOTAL_WORDS*100) + '%';
+  document.getElementById('dexOverlay').classList.add('show');
+}
+function closeDex(){ document.getElementById('dexOverlay').classList.remove('show'); }
+function confirmReset(){
+  if (confirm('确定清空所有进度吗？图鉴、鱼竿等级都会归零，无法恢复。')){
+    resetSave(); closeDex();
+  }
+}
+
+// ============ ROD SYSTEM ============
+function drawRod(){
+  const r = state.rod;
+  const wood = r.color, dark = '#5a3d1f';
+  // a pretty rod: handle (bottom-right), shaft going up-left, reel, guides, tip
+  document.getElementById('rod').innerHTML = `
+    <g stroke="#2b3040" stroke-width="3" stroke-linecap="round">
+      <line x1="100" y1="108" x2="34" y2="20" stroke="${wood}" stroke-width="7"/>
+      <line x1="100" y1="108" x2="34" y2="20" stroke="#2b3040" stroke-width="9" opacity="0.18"/>
+      <line x1="100" y1="108" x2="106" y2="116" stroke="${dark}" stroke-width="9"/>
+      <circle cx="86" cy="92" r="9" fill="${r.lv>=4?'#f5c542':'#cfd6e0'}" stroke="#2b3040" stroke-width="3"/>
+      <line x1="86" y1="92" x2="92" y2="86" stroke="#2b3040" stroke-width="2.5"/>
+      <circle cx="64" cy="64" r="4" fill="none" stroke="#2b3040" stroke-width="2.5"/>
+      <circle cx="46" cy="40" r="3.5" fill="none" stroke="#2b3040" stroke-width="2.5"/>
+      <circle cx="34" cy="20" r="3" fill="${r.lv>=5?'#7af0ff':'#fff'}" stroke="#2b3040" stroke-width="2.5"/>
+    </g>`;
+}
+function applyRod(lv, silent){
+  state.rodLv = lv; state.rod = RODS[lv-1];
+  document.getElementById('rodName').textContent = state.rod.name;
+  document.getElementById('rodLv').textContent = lv;
+  drawRod();
+  if (!silent){
+    sfxRare();
+    flashMsg(`🎣 鱼竿升级！${state.rod.name} Lv.${lv}`);
+    save();
+  }
+}
+function checkRodUpgrade(){
+  const words = state.dex.size;
+  // find highest rod whose requirement is met
+  let target = state.rodLv;
+  RODS.forEach(r=>{ if (words >= r.wordsNeeded) target = Math.max(target, r.lv); });
+  const badge = document.getElementById('rodBadge');
+  if (target > state.rodLv){
+    applyRod(target, false);
+    setTimeout(openRod, 900); // celebrate + explain
+  }
+  // hint glow if next rod is close (within reach already counts as upgrade above)
+  badge.classList.toggle('upgradable', false);
+}
+function openRod(){
+  const ov = document.getElementById('rodOverlay');
+  const next = RODS[state.rodLv]; // next tier or undefined
+  let nextHtml = '';
+  if (next){
+    const left = Math.max(0, next.wordsNeeded - state.dex.size);
+    nextHtml = `<div class="rod-next">下一把：<b>${next.name}</b><br>还差 <b>${left}</b> 个单词解锁<br><span style="font-size:12px;opacity:.7;">${next.tip}</span></div>`;
+  } else {
+    nextHtml = `<div class="rod-next">🌈 你已拥有最强的彩虹竿！</div>`;
+  }
+  document.getElementById('rodInfo').innerHTML = `
+    <div style="font-size:48px;">🎣</div>
+    <div class="popup-word" style="font-size:26px;">${state.rod.name} Lv.${state.rodLv}</div>
+    <div class="popup-cn-small" style="margin-bottom:10px;">${state.rod.tip}</div>
+    <div class="rod-stats">
+      <div>🎯 瞄准范围：${'★'.repeat(state.rodLv)}</div>
+      <div>✨ 稀有鱼概率：${'★'.repeat(state.rodLv)}</div>
+    </div>
+    ${nextHtml}`;
+  ov.classList.add('show');
+}
+function closeRod(){ document.getElementById('rodOverlay').classList.remove('show'); }
+
+// ============ SAVE / LOAD (localStorage — persists across sessions) ============
+const SAVE_KEY = 'wordfishit_save_v1';
+function save(){
+  try {
+    const data = {
+      dex: [...state.dex],
+      rodLv: state.rodLv,
+      totalCaught: state.totalCaught,
+      islandIdx: state.islandIdx,
+      depthIdx: state.depthIdx,
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch(e){}
+}
+function load(){
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (Array.isArray(data.dex)) state.dex = new Set(data.dex);
+    if (data.totalCaught) state.totalCaught = data.totalCaught;
+    if (data.rodLv) state.rodLv = data.rodLv;
+    if (typeof data.islandIdx === 'number') state.islandIdx = data.islandIdx;
+    if (typeof data.depthIdx === 'number')  state.depthIdx  = data.depthIdx;
+    return true;
+  } catch(e){ return false; }
+}
+function resetSave(){
+  try { localStorage.removeItem(SAVE_KEY); } catch(e){}
+  state.dex = new Set(); state.totalCaught = 0; state.rodLv = 1; state.islandIdx = 0; state.depthIdx = 0;
+  applyRod(1, true); applyPondLook(); renderIslandDots(); renderDepthNav(); spawnFish(); updateDexCount();
+  flashMsg('进度已清空，重新开始 🌱');
+}
+
+// ============ INIT ============
+window.addEventListener('load', ()=>{
+  load();
+  applyRod(state.rodLv || 1, true);
+  // initialize island + depth visuals
+  applyPondLook();
+  renderIslandDots();
+  renderDepthNav();
+  spawnFish(); animateFish(); spawnBubbles();
+  renderBucket(); updateDexCount();
+  idleReelZone();
+  primeVoices();
+  // swipe gesture: horizontal = island, vertical = depth
+  const pondEl = document.getElementById('pond');
+  let sx=0, sy=0, st=0;
+  pondEl.addEventListener('touchstart', e=>{
+    const t=e.touches[0]; sx=t.clientX; sy=t.clientY; st=Date.now();
+  }, {passive:true});
+  pondEl.addEventListener('touchend', e=>{
+    const t=e.changedTouches[0]; const dx=t.clientX-sx, dy=t.clientY-sy;
+    if (Date.now()-st > 800) return;  // too slow, not a swipe
+    const adx = Math.abs(dx), ady = Math.abs(dy);
+    if (Math.max(adx, ady) < 50) return;  // too small
+    if (adx > ady * 1.2){
+      // horizontal — island
+      if (dx < 0) nextIsland(); else prevIsland();
+    } else if (ady > adx * 1.2){
+      // vertical — depth (swipe up = go deeper, swipe down = go shallower)
+      if (dy < 0) goToDepth(state.depthIdx+1, 'down');
+      else        goToDepth(state.depthIdx-1, 'up');
+    }
+  }, {passive:true});
+});
+// browsers often only allow speech after a user gesture — prime on first tap
+document.addEventListener('pointerdown', function once(){
+  primeVoices();
+  try { actx().resume && actx().resume(); } catch(e){}
+  if (!musicOn) startMusic();   // gentle BGM begins on first interaction
+  document.removeEventListener('pointerdown', once);
+}, { once:true });
+document.addEventListener('dblclick', e=>e.preventDefault());
+</script>
+</body>
+</html>
